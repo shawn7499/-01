@@ -7,7 +7,18 @@ export type NavItem = {
   subtitle: Record<NavLang, string>
 }
 
+const studioNavItem: NavItem = {
+  key: 'studio',
+  href: '/ai-studio',
+  label: { en: 'AI Studio', zh: 'AI 工作台' },
+  subtitle: {
+    en: 'Generate text, images, and videos on this computer.',
+    zh: '在本机生成文字、图片和视频。',
+  },
+}
+
 export const siteNavItems: NavItem[] = [
+  studioNavItem,
   {
     key: 'home',
     href: '/',
@@ -47,6 +58,7 @@ export const siteNavItems: NavItem[] = [
 ]
 
 export const homeNavItems: NavItem[] = [
+  studioNavItem,
   {
     key: 'about',
     href: '#about',
