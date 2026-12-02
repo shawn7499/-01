@@ -27,12 +27,6 @@ export default function Home() {
   const t = translations[lang]
   const ideasCopy = incubatingHomeCopy[lang]
 
-  const projectLinks = [
-    '/news',
-    'https://smartgold.ai/dashboard?inviteCode=J5n5Rv',
-    '#contact',
-  ]
-
   const contactItems = [
     { name: 'X', icon: 'X', link: 'https://x.com/shawnwick960' },
     { name: 'Telegram', icon: 'TG', link: 'https://t.me/shawick' },
@@ -193,11 +187,9 @@ export default function Home() {
                     </div>
                   </div>
 
-                  {project.btnText && (
+                  {project.btnText && project.href && (
                     <a
-                      href={projectLinks[i]}
-                      target={i === 1 ? '_blank' : undefined}
-                      rel={i === 1 ? 'noopener noreferrer' : undefined}
+                      href={project.href}
                       className="inline-flex items-center justify-center rounded-full border border-white px-6 py-3 text-sm font-semibold text-white transition hover:bg-white hover:text-black sm:text-base"
                     >
                       {project.btnText} →

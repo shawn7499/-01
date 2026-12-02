@@ -60,13 +60,6 @@ export default function Home() {
         title: 'ACTIVE PROJECTS',
         items: [
           {
-            number: '01',
-            title: 'Gold Quantitative Trading',
-            desc: 'Sustainable compound interest strategy for long-term wealth accumulation.',
-            tags: ['Quantitative', 'Compound Interest', 'Long-term'],
-            link: 'https://smartgold.ai/dashboard?inviteCode=J5n5Rv',
-          },
-          {
             number: '02',
             title: 'OpenClaw Automation',
             desc: 'Full personalization services including token provision, installation, and maintenance.',
@@ -184,13 +177,6 @@ export default function Home() {
       projects: {
         title: '活跃项目',
         items: [
-          {
-            number: '01',
-            title: '黄金量化交易',
-            desc: '可持续的复利策略，用于长期财富积累。',
-            tags: ['量化交易', '复利', '长期策略'],
-            link: 'https://smartgold.ai/dashboard?inviteCode=J5n5Rv',
-          },
           {
             number: '02',
             title: 'OpenClaw 自动化',
