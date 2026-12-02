@@ -1,17 +1,26 @@
 # AI Studio
 
-The website at `/ai-studio` is the UI. The Windows worker listens on loopback port 8796 and calls the existing ComfyUI instance on 8194 and Ollama on 11434. With the worker running, the owner can use the published page from the same computer. The GPU, prompts and media do not go through Vercel.
+`/ai-studio` is the private browser UI. The owner opens it on the coordinator PC and pairs it using the code at `http://127.0.0.1:8796/`. Rendering and chat remain off Vercel. The site can queue image and video jobs while the docked Ollama chat streams responses.
 
-Run the launcher from the repository:
+## Coordinator
 
 ```powershell
 pwsh -NoProfile -File scripts/ai-studio/start.ps1
+pwsh -NoProfile -File scripts/ai-studio/start.ps1 -PoolIp <coordinator-private-IPv4>
 ```
 
-Use the code shown at `http://127.0.0.1:8796/` to pair the studio. On the website, accept the normal local access prompt if shown by Chrome or Edge. For a local site preview:
+The second command enables TCP 8797 on the chosen private interface, generates a node invitation, and restarts the browser worker. A later run reuses the setting. Use `-LocalOnly` to stop accepting nodes. No firewall or router configuration is altered. The private LAN or mesh must let the node reach port 8797 on the coordinator. Use a scoped firewall rule if needed and avoid router port forwarding.
+
+The invitation is separate from the website pairing code. It includes the coordinator certificate used to authenticate TLS, and a secret that is not included in the generic worker ZIP. Share invitations privately. If the coordinator address changes, restart with the new address and run the node launcher with `--pair`.
+
+The local engine tries ports 8194 and 8188. Start ComfyUI and Ollama first if the existing local launchers are unavailable. See `node-setup.md` for required image and video model files. For chat, run `ollama pull qwen2.5:1.5b` if Ollama is missing that model. `STUDIO_COMFY_PORT` and `STUDIO_TEXT_MODEL` can override defaults. Chat and image/video rendering take turns on the coordinator's single GPU. Each remote node accepts one render at a time.
+
+## Windows node package
 
 ```powershell
-npm run dev -- --hostname 127.0.0.1 --port 3017
+pwsh -NoProfile -File scripts/ai-studio/package-node.ps1 -OutputFile C:/Temp/Wick-GPU-Node-Windows-x64.zip
 ```
 
-The current image and video graphs use the locally installed Qwen Image 2.1 and MiniMax H3 weights. For text, run `ollama pull qwen2.5:1.5b` if the model is missing. `STUDIO_COMFY_PORT` and `STUDIO_TEXT_MODEL` can override the worker defaults when launched directly with Node. Jobs run one at a time. Images and MP4 files are written to the configured ComfyUI output directory in the `wick-studio` subfolder. The worker pairing code and job references are reset when the worker restarts.
+The ZIP contains the portable Node runtime and node launcher. See the included `node-setup.md` for pairing and ComfyUI preparation.
+
+Completed artifacts and metadata are saved in `%LOCALAPPDATA%/WickAIStudio/history` on the coordinator. Browser reloads and worker restarts do not delete completed history. In-flight jobs are reset by coordinator restarts. Only the owner-facing Loopback API exposes gallery data.
