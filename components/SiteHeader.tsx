@@ -4,7 +4,7 @@ import DesktopHoverNav from '@/components/DesktopHoverNav'
 import { siteNavItems } from '@/lib/navigation'
 
 type Lang = 'en' | 'zh'
-type ActivePage = 'home' | 'news' | 'intelligence' | 'stocks' | 'studio' | 'none'
+type ActivePage = 'home' | 'news' | 'intelligence' | 'stocks' | 'studio' | 'power-suppliers' | 'none'
 
 type SiteHeaderProps = {
   lang: Lang

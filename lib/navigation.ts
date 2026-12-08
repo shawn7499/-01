@@ -17,7 +17,18 @@ const studioNavItem: NavItem = {
   },
 }
 
+const powerSuppliersNav: NavItem = {
+  key: 'power-suppliers',
+  href: '/power-suppliers',
+  label: { en: 'Factory Map', zh: '工厂地图' },
+  subtitle: {
+    en: 'Find Chinese power equipment manufacturers and their public contacts.',
+    zh: '按城市和产品查找中国电力设备生产厂商。',
+  },
+}
+
 export const siteNavItems: NavItem[] = [
+  powerSuppliersNav,
   studioNavItem,
   {
     key: 'home',
@@ -58,6 +69,7 @@ export const siteNavItems: NavItem[] = [
 ]
 
 export const homeNavItems: NavItem[] = [
+  powerSuppliersNav,
   studioNavItem,
   {
     key: 'about',
