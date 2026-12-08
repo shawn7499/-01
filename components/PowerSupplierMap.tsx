@@ -9,7 +9,6 @@ import PowerSupplierIcon from './PowerSupplierIcon'
 import styles from './PowerSupplierDirectory.module.css'
 
 const streetStyle = 'https://tiles.openfreemap.org/styles/liberty'
-const imageryMap = '2ea9c9cf54cb494187b03a5057d1a830'
 const standardMap = 'https://bzdt.ch.mnr.gov.cn/browse.html?picId=4o28b0625501ad13015501ad2bfc2187'
 const countryBounds: LngLatBoundsLike = [[73, 17], [135, 54]]
 const cityZoom = 12
@@ -34,8 +33,6 @@ const centers: Record<Place, [number, number]> = {
   jiangyin: [120.28, 31.92],
 }
 
-type Camera = { center: [number, number]; zoom: number }
-type Mode = 'street' | 'satellite'
 type Props = {
   lang: DirectoryLanguage
   city: Place | 'all'
@@ -43,8 +40,9 @@ type Props = {
   onSelect: (city: Place) => void
 }
 
-function cityCamera(city: Place | 'all'): Camera {
-  return city === 'all' ? { center: [104, 36], zoom: 4 } : { center: centers[city], zoom: cityZoom }
+function showArea(map: StreetMap, city: Props['city']) {
+  if (city === 'all') map.fitBounds(countryBounds, { padding: 22, duration: 0 })
+  else map.jumpTo({ center: centers[city], zoom: cityZoom })
 }
 
 export function supplierAddressUrl(address: string, city: Place) {
@@ -52,33 +50,15 @@ export function supplierAddressUrl(address: string, city: Place) {
   return 'https://uri.amap.com/search?' + params
 }
 
-function satelliteUrl(camera: Camera, lang: DirectoryLanguage) {
-  const params = new URLSearchParams({
-    webmap: imageryMap,
-    center: camera.center.map(coord => coord.toFixed(5)).join(','),
-    level: String(Math.max(3, Math.min(19, Math.round(camera.zoom)))),
-    zoom: 'true',
-    scale: 'true',
-    disable_scroll: 'false',
-    locale: lang === 'zh' ? 'zh-cn' : 'en',
-  })
-  return 'https://www.arcgis.com/apps/Embed/index.html?' + params
-}
-
 export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props) {
-  const [mode, setMode] = useState<Mode>('street')
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
-  const [satelliteStart, setSatelliteStart] = useState<{ city: Props['city']; camera: Camera } | null>(null)
-  const [satelliteReset, setSatelliteReset] = useState(0)
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<StreetMap | null>(null)
-  const streetView = useRef<{ instance: StreetMap; city: Props['city'] } | null>(null)
   const select = useRef(onSelect)
   const zh = lang === 'zh'
   const tr = (cn: string, en: string) => zh ? cn : en
-  const camera = satelliteStart?.city === city ? satelliteStart.camera : cityCamera(city)
-  const imageryUrl = satelliteUrl(camera, lang)
+  const resetLabel = tr('复位视图', 'Reset view')
 
   useEffect(() => { select.current = onSelect }, [onSelect])
 
@@ -124,22 +104,12 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
       window.clearTimeout(timeout)
       instance?.remove()
       map.current = null
-      streetView.current = null
     }
   }, [attempt, lang])
 
   useEffect(() => {
-    if (mode !== 'street' || status !== 'ready' || !map.current) return
-    const instance = map.current
-    const frame = requestAnimationFrame(() => {
-      instance.resize()
-      if (streetView.current?.instance === instance && streetView.current.city === city) return
-      streetView.current = { instance, city }
-      if (city === 'all') instance.fitBounds(countryBounds, { padding: 22, duration: 0 })
-      else instance.jumpTo(cityCamera(city))
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [city, mode, status])
+    if (status === 'ready' && map.current) showArea(map.current, city)
+  }, [city, status])
 
   useEffect(() => {
     if (status !== 'ready' || !map.current) return
@@ -167,53 +137,29 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
     }
   }, [counts, city, status, zh])
 
-  function switchMode(next: Mode) {
-    if (next === mode) return
-    if (next === 'satellite') {
-      const instance = status === 'ready' ? map.current : null
-      setSatelliteStart({ city, camera: instance
-        ? { center: instance.getCenter().toArray(), zoom: instance.getZoom() }
-        : cityCamera(city) })
-    }
-    setMode(next)
-  }
-
-  function resetView() {
-    if (mode === 'satellite') {
-      setSatelliteStart(null)
-      setSatelliteReset(n => n + 1)
-    } else if (city !== 'all') map.current?.jumpTo(cityCamera(city))
-    else map.current?.fitBounds(countryBounds, { padding: 22, duration: 0 })
-  }
-
   return (
     <>
       <div className={styles.mapToolbar}>
-        <div className={styles.layerPicker} role="group" aria-label={tr('地图图层', 'Map layers')}>
-          <button type="button" aria-pressed={mode === 'street'} onClick={() => switchMode('street')}><PowerSupplierIcon name="layers" />{tr('街道', 'Street')}</button>
-          <button type="button" aria-pressed={mode === 'satellite'} onClick={() => switchMode('satellite')}><PowerSupplierIcon name="satellite" />{tr('卫星', 'Satellite')}</button>
-        </div>
-        <button type="button" className={styles.mapReset} disabled={mode === 'street' && status !== 'ready'} onClick={resetView}><PowerSupplierIcon name="reset" />{tr('复位视图', 'Reset view')}</button>
+        <button type="button" aria-label={resetLabel} title={resetLabel} disabled={status !== 'ready'} onClick={() => { if (map.current) showArea(map.current, city) }}>
+          <PowerSupplierIcon name="reset" /><span className={styles.mapResetText}>{resetLabel}</span>
+        </button>
       </div>
       <div className={styles.mapCanvas}>
-        <div ref={host} className={styles.mapLayer} hidden={mode !== 'street'} aria-label={tr('可交互街道地图', 'Interactive street map')} />
-        {mode === 'street' && status === 'loading' && <p className={styles.mapNotice} role="status">{tr('正在加载街道地图…', 'Loading street map…')}</p>}
-        {mode === 'street' && status === 'failed' && (
+        <div ref={host} className={styles.mapLayer} aria-label={tr('可交互街道地图', 'Interactive street map')} />
+        {status === 'loading' && <p className={styles.mapNotice} role="status">{tr('正在加载街道地图…', 'Loading street map…')}</p>}
+        {status === 'failed' && (
           <div className={styles.mapFallback}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/china-standard-map.jpg" width={220} height={220} alt={tr('中国标准地图', 'Standard map of China')} />
-            <p>{tr('街道底图暂未加载，可重试或切换卫星。', 'Street tiles are unavailable. Try again or switch to satellite.')}</p>
+            <p>{tr('街道底图暂未加载，请重试。', 'Street tiles are unavailable. Please try again.')}</p>
             <button type="button" onClick={() => { setStatus('loading'); setAttempt(n => n + 1) }}>{tr('重试地图', 'Retry map')}</button>
             <a href={standardMap} target="_blank" rel="noreferrer">GS(2023)2767</a>
           </div>
         )}
-        {mode === 'satellite' && <iframe key={satelliteReset} className={styles.mapLayer} title={tr('可交互卫星地图', 'Interactive satellite map')} src={imageryUrl} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
       </div>
       <div className={styles.mapCaption}>
         <span className={styles.mapKey}>{tr('数字为该城市的匹配厂商数；门牌见厂商卡片。', 'Markers show matches by city. See supplier cards for exact addresses.')}</span>
-        {mode === 'satellite'
-          ? <a href={imageryUrl} target="_blank" rel="noreferrer">{tr('单独打开卫星地图', 'Open satellite map separately')} ↗</a>
-          : <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{tr('反馈街道地图数据', 'Report a street map issue')} ↗</a>}
+        <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{tr('反馈街道地图数据', 'Report a street map issue')} ↗</a>
       </div>
     </>
   )
