@@ -34,6 +34,7 @@ export default function PowerSupplierDirectory() {
   const tr = (cn: string, en: string) => zh ? cn : en
   const matching = findPowerSuppliers(query, category, 'all')
   const results = city === 'all' ? matching : matching.filter(supplier => supplier.place === city)
+  const resultsLink = zh ? `查看 ${results.length} 家厂商` : `View ${results.length} suppliers`
   const cityCounts = new Map<Place, number>()
   for (const supplier of matching) cityCounts.set(supplier.place, (cityCounts.get(supplier.place) || 0) + 1)
 
@@ -106,7 +107,7 @@ export default function PowerSupplierDirectory() {
           </div>
         </div>
 
-        <div className={styles.split}>
+        <div className={styles.atlas}>
           <section className={styles.map} aria-labelledby="map-heading">
             <div className={styles.mapHeading}>
               <h2 id="map-heading" ref={mapHeading} tabIndex={-1}><PowerSupplierIcon name="pin" />{tr('厂商分布', 'Supplier map')}</h2>
@@ -118,9 +119,10 @@ export default function PowerSupplierDirectory() {
                     <option key={id} value={id}>{places[id][lang]} ({cityCounts.get(id)})</option>)}
                 </select>
               </label>
+              <a className={styles.jumpInline} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
             </div>
             <PowerSupplierMap lang={lang} city={city} counts={cityCounts} onSelect={id => { setCity(city === id ? 'all' : id); setLimit(8) }} />
-            <a className={styles.jump} href="#listing-heading">{zh ? `查看 ${results.length} 家厂商` : `View ${results.length} suppliers`} <PowerSupplierIcon name="down" /></a>
+            <a className={styles.jump} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
           </section>
 
           <section className={styles.results} aria-labelledby="listing-heading">
