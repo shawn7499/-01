@@ -1,4 +1,5 @@
 import { equipment, places as powerPlaces, powerSuppliers, type SupplierRecord } from './power-suppliers'
+import { exportSuppliers } from './export-suppliers'
 
 const B = (zh: string, en: string) => ({ zh, en })
 
@@ -14,6 +15,19 @@ export const places = {
   dongguan: { zh: '东莞', en: 'Dongguan', province: '广东', region: 'Guangdong' },
   liuyang: { zh: '浏阳', en: 'Liuyang', province: '湖南', region: 'Hunan' },
   fogang: { zh: '佛冈', en: 'Fogang', province: '广东', region: 'Guangdong' },
+  foshan: { zh: '佛山', en: 'Foshan', province: '广东', region: 'Guangdong' },
+  zhuhai: { zh: '珠海', en: 'Zhuhai', province: '广东', region: 'Guangdong' },
+  wuhu: { zh: '芜湖', en: 'Wuhu', province: '安徽', region: 'Anhui' },
+  fuqing: { zh: '福清', en: 'Fuqing', province: '福建', region: 'Fujian' },
+  ningbo: { zh: '宁波', en: 'Ningbo', province: '浙江', region: 'Zhejiang' },
+  zibo: { zh: '淄博', en: 'Zibo', province: '山东', region: 'Shandong' },
+  haian: { zh: '海安', en: 'Hai’an', province: '江苏', region: 'Jiangsu' },
+  anji: { zh: '安吉', en: 'Anji', province: '浙江', region: 'Zhejiang' },
+  hangzhou: { zh: '杭州', en: 'Hangzhou', province: '浙江', region: 'Zhejiang' },
+  taizhou: { zh: '台州', en: 'Taizhou', province: '浙江', region: 'Zhejiang' },
+  huangshan: { zh: '黄山', en: 'Huangshan', province: '安徽', region: 'Anhui' },
+  anshan: { zh: '鞍山', en: 'Anshan', province: '辽宁', region: 'Liaoning' },
+  jiangyin: { zh: '江阴', en: 'Jiangyin', province: '江苏', region: 'Jiangsu' },
 } as const
 export type Place = keyof typeof places
 
@@ -23,6 +37,12 @@ export const industries = {
   drones: B('无人机与配件', 'Drones & components'),
   phones: B('手机供应链', 'Phone supply chain'),
   machinery: B('机械设备与代工', 'Machinery & contract manufacturing'),
+  electronics: B('计算机与芯片', 'Computers & chips'),
+  automotive: B('汽车与零部件', 'Automotive'),
+  appliances: B('家用电器', 'Home appliances'),
+  textiles: B('纺织服装', 'Textiles & apparel'),
+  furniture: B('家具', 'Furniture'),
+  materials: B('钢材与塑料制品', 'Steel & plastics'),
 }
 export type Industry = keyof typeof industries
 
@@ -46,6 +66,22 @@ const categories = {
   machineryCnc: B('CNC 零部件加工', 'CNC parts machining'),
   machinerySheet: B('钣金与模具', 'Sheet metal & tooling'),
   machineryAssembly: B('设备定制与装配', 'Custom equipment & assembly'),
+  computer: B('电脑整机与代工', 'Computers & OEM'),
+  computerParts: B('主板与电子组装', 'Motherboards & electronics assembly'),
+  foundry: B('晶圆制造', 'Wafer foundry'),
+  chipPackaging: B('芯片封装与测试', 'Chip packaging & testing'),
+  vehicles: B('汽车整车', 'Vehicles'),
+  autoParts: B('汽车零部件', 'Auto parts'),
+  homeCooling: B('空调与制冷', 'Air conditioning & refrigeration'),
+  laundry: B('洗护电器', 'Laundry appliances'),
+  kitchen: B('厨房与小家电', 'Kitchen & small appliances'),
+  fabric: B('纱线与面料', 'Yarns & fabrics'),
+  apparel: B('成衣与服装代工', 'Garments & apparel OEM'),
+  officeFurniture: B('办公家具', 'Office furniture'),
+  homeFurniture: B('家居家具', 'Home furniture'),
+  steel: B('钢材', 'Steel products'),
+  packaging: B('塑料薄膜与包装', 'Plastic film & packaging'),
+  pipe: B('塑料管材与管件', 'Plastic pipes & fittings'),
 }
 export type ProductCategory = keyof typeof categories
 export const filters: Record<Industry, readonly ProductCategory[]> = {
@@ -54,10 +90,16 @@ export const filters: Record<Industry, readonly ProductCategory[]> = {
   drones: ['droneAircraft', 'droneMotor', 'dronePropulsion', 'droneControl', 'droneBattery', 'droneImaging', 'droneFrame'],
   phones: ['phoneOdm', 'phoneDisplay', 'phoneCamera', 'phoneBattery', 'phoneParts'],
   machinery: ['machineryCnc', 'machinerySheet', 'machineryAssembly'],
+  electronics: ['computer', 'computerParts', 'foundry', 'chipPackaging'],
+  automotive: ['vehicles', 'autoParts'],
+  appliances: ['homeCooling', 'laundry', 'kitchen'],
+  textiles: ['fabric', 'apparel'],
+  furniture: ['officeFurniture', 'homeFurniture'],
+  materials: ['steel', 'packaging', 'pipe'],
 }
 export { categories }
 
-type FactorySupplier = SupplierRecord<ProductCategory, Place> & { industry: Industry; also?: Industry[]; keywords?: string[] }
+export type FactorySupplier = SupplierRecord<ProductCategory, Place> & { industry: Industry; also?: Industry[]; keywords?: string[] }
 
 const moreSuppliers: FactorySupplier[] = [
   { id: 'wolong', industry: 'motors', place: 'shaoxing', name: B('卧龙电气驱动集团股份有限公司', 'Wolong Electric Group Co., Ltd.'),
@@ -209,28 +251,34 @@ const moreSuppliers: FactorySupplier[] = [
 export const factorySuppliers: FactorySupplier[] = [
   ...powerSuppliers.map((supplier): FactorySupplier => ({ ...supplier, industry: 'power' })),
   ...moreSuppliers,
+  ...exportSuppliers,
 ]
 
 const separators = new RegExp('[^\\p{L}\\p{N}]+', 'gu')
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(separators, ' ').trim()
+const industrySearch = Object.entries(industries).flatMap(([industry, label]) =>
+  Object.values(label).map(value => [normalize(value), industry as Industry] as const))
 const searchIndex = new Map(factorySuppliers.map(supplier => {
   const place = places[supplier.place]
   const searchText = [
     supplier.id, ...Object.values(supplier.name), ...Object.values(supplier.address), ...Object.values(supplier.about),
     place.zh, place.en, place.province, place.region,
-    ...[supplier.industry, ...(supplier.also || [])].flatMap(industry => Object.values(industries[industry])),
     ...supplier.products.flatMap(product => Object.values(product)),
     ...supplier.categories.flatMap(category => Object.values(categories[category])),
+    ...(supplier.categories.includes('packaging') || supplier.categories.includes('pipe') ? ['塑料制品', 'Plastic articles'] : []),
     ...(supplier.keywords || []),
   ].join(' ')
   return [supplier.id, normalize(searchText)] as const
 }))
 
 export function findFactorySuppliers(query: string, industry: Industry | 'all', category: ProductCategory | 'all') {
-  const terms = normalize(query).split(' ').filter(Boolean)
+  const normalized = normalize(query)
+  const terms = normalized.split(' ').filter(Boolean)
+  const searchedIndustry = industrySearch.find(([label]) => label === normalized)?.[1]
   return factorySuppliers.filter(supplier => {
     if (industry !== 'all' && supplier.industry !== industry && !supplier.also?.includes(industry)) return false
     if (category !== 'all' && !supplier.categories.includes(category)) return false
+    if (searchedIndustry && (supplier.industry === searchedIndustry || supplier.also?.includes(searchedIndustry))) return true
     const text = searchIndex.get(supplier.id) || ''
     return terms.every(term => text.includes(term))
   })

@@ -27,6 +27,11 @@ const centers: Record<Place, [number, number]> = {
   shaoxing: [120.58, 30.00], jiamusi: [130.32, 46.80], zhongshan: [113.39, 22.52],
   shenzhen: [114.06, 22.54], guangzhou: [113.26, 23.13], yuyao: [121.15, 30.04],
   huizhou: [114.42, 23.11], dongguan: [113.75, 23.02], liuyang: [113.64, 28.16], fogang: [113.53, 23.88],
+  foshan: [113.12, 23.02], zhuhai: [113.58, 22.27], wuhu: [118.38, 31.33],
+  fuqing: [119.38, 25.72], ningbo: [121.55, 29.87], zibo: [118.05, 36.81],
+  haian: [120.47, 32.54], anji: [119.68, 30.64], hangzhou: [120.16, 30.27],
+  taizhou: [121.42, 28.66], huangshan: [118.34, 29.72], anshan: [122.99, 41.11],
+  jiangyin: [120.28, 31.92],
 }
 
 type Camera = { center: [number, number]; zoom: number }

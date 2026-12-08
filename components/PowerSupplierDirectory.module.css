@@ -63,6 +63,7 @@
 }
 .filters button:hover, .utility:hover { border-color: var(--forest); color: var(--forest); }
 .filters button[aria-pressed="true"] { background: var(--forest); color: #fff; border-color: var(--forest); font-weight: 650; }
+.industrySelect { display: none; }
 .subFilters { padding-top: .4rem; }
 .subFilters button[aria-pressed="true"] { background: #edf1e7; color: var(--forest); border-color: var(--forest); }
 
@@ -143,6 +144,16 @@
 .empty { display: grid; gap: .4rem; font-size: .85rem; color: var(--muted); }
 .empty svg { color: var(--accent); }
 .empty strong { color: var(--ink); font-size: 1rem; }
+.exportSummary { margin-top: 1.4rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--paper); }
+.exportSummary summary { cursor: pointer; font-weight: 700; font-size: .9rem; color: var(--forest); }
+.exportSummary p { margin-top: .65rem; color: var(--muted); font-size: .8rem; line-height: 1.6; }
+.exportSummary table { width: 100%; max-width: 54rem; margin-top: .8rem; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: clamp(.72rem, 1.45vw, .85rem); }
+.exportSummary caption { text-align: left; font-weight: 650; padding-bottom: .4rem; }
+.exportSummary :is(th, td) { padding: .45rem .28rem; border-bottom: 1px solid var(--line); text-align: right; }
+.exportSummary th:first-child { text-align: left; overflow-wrap: anywhere; }
+.exportSummary td { white-space: nowrap; }
+.exportSources { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.exportSources a { color: var(--forest); text-decoration: underline; text-underline-offset: 3px; }
 .footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1.25rem; border-top: 1px solid #cbd1c4; margin-top: 2rem; padding-top: .85rem; color: var(--muted); font-size: .76rem; line-height: 1.6; }
 .footer time { white-space: nowrap; }
 
@@ -152,6 +163,9 @@
   .records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
+  .industryFilters { display: none; }
+  .industrySelect { display: flex; align-items: center; gap: .65rem; margin-top: .5rem; color: var(--muted); font-size: .82rem; }
+  .industrySelect select { flex: 1; min-width: 0; max-width: none; }
   .map { grid-template-columns: minmax(0, 1fr); }
   .mapHeading { justify-content: space-between; }
   .mapToolbar { padding: 0 1rem .55rem; }

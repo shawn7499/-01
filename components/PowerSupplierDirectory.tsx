@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import SiteHeader from '@/components/SiteHeader'
 import { checkedOn, type DirectoryLanguage } from '@/lib/power-suppliers'
+import { exportLines, exportSources, exportYears } from '@/lib/china-export-reference'
 import { categories, factorySuppliers, filters, findFactorySuppliers, industries, places, type Industry, type Place, type ProductCategory } from '@/lib/factory-suppliers'
 import PowerSupplierIcon from './PowerSupplierIcon'
 import PowerSupplierMap, { supplierAddressUrl } from './PowerSupplierMap'
@@ -115,13 +116,20 @@ export default function PowerSupplierDirectory() {
               onChange={event => changeQuery(event.target.value)} />
             {query && <button type="button" aria-label={tr('清空搜索', 'Clear search')} onClick={() => { changeQuery(''); search.current?.focus() }}><PowerSupplierIcon name="close" /></button>}
           </div>
-          <div className={styles.filters} role="group" aria-label={tr('行业分类', 'Industries')}>
+          <div className={`${styles.filters} ${styles.industryFilters}`} role="group" aria-label={tr('行业分类', 'Industries')}>
             <button type="button" aria-pressed={industry === 'all'} onClick={() => changeIndustry('all')}>{tr('全部行业', 'All industries')}</button>
             {industryOptions.map(key => (
               <button key={key} type="button" aria-pressed={industry === key} onClick={() => changeIndustry(key)}>{industries[key][lang]}</button>
             ))}
           </div>
-          {industry !== 'all' && <div className={`${styles.filters} ${styles.subFilters}`} role="group" aria-label={tr('产品与服务类别', 'Product and service categories')}>
+          <label className={`${styles.selectLabel} ${styles.industrySelect}`}>
+            <span>{tr('按行业筛选', 'Filter by industry')}</span>
+            <select value={industry} onChange={event => changeIndustry(event.target.value as Industry | 'all')}>
+              <option value="all">{tr('全部行业', 'All industries')}</option>
+              {industryOptions.map(key => <option key={key} value={key}>{industries[key][lang]}</option>)}
+            </select>
+          </label>
+          {industry !== 'all' && <div key={industry} className={`${styles.filters} ${styles.subFilters}`} role="group" aria-label={tr('产品与服务类别', 'Product and service categories')}>
             <button type="button" aria-pressed={category === 'all'} onClick={() => changeCategory('all')}>{tr('全部产品', 'All products')}</button>
             {filters[industry].map(key => (
               <button key={key} type="button" aria-pressed={category === key} onClick={() => changeCategory(key)}>{categories[key][lang]}</button>
@@ -205,6 +213,16 @@ export default function PowerSupplierDirectory() {
             {limit < results.length && <button type="button" className={styles.more} onClick={() => setLimit(n => n + 8)}>{tr('显示更多厂商', 'Show more manufacturers')} <span>{Math.min(limit, results.length)}/{results.length}</span></button>}
           </section>
         </div>
+        <details className={styles.exportSummary}>
+          <summary>{tr('为什么收录这些品类？查看近三年出口数据', 'Why these industries? View three years of export data')}</summary>
+          <p>{tr('选取出口额较大的代表性商品，不是完整排名。不同品类按台、吨或件统计，以下统一按出口额比较。全国数据并不代表单个厂商的出口额或接单能力。', 'These are selected high-value export lines, not a complete ranking. Products have different units, so the comparison uses value. National totals do not establish a listed supplier’s exports or order capacity.')}</p>
+          <table>
+            <caption>{tr('中国主要商品出口额（亿元人民币）', 'China export value by commodity (CNY 100 million)')}</caption>
+            <thead><tr><th scope="col">{tr('品类', 'Commodity')}</th>{exportYears.map(year => <th key={year} scope="col">{year}</th>)}</tr></thead>
+            <tbody>{exportLines.map(line => <tr key={line.en}><th scope="row">{line[lang]}</th>{line.amounts.map((amount, i) => <td key={exportYears[i]}>{amount.toLocaleString('en-US')}</td>)}</tr>)}</tbody>
+          </table>
+          <p className={styles.exportSources}>{exportSources.map(source => <a key={source.href} href={source.href} target="_blank" rel="noreferrer">{source[lang]}</a>)}</p>
+        </details>
         <footer className={styles.footer}>
           <p>{tr('目录按公开资料整理，并非全国全量。公开地址可能是总部或业务联络点；采购或到访前，请向厂商核实产地和代工能力。', 'This directory is based on public sources and is not exhaustive. Listed locations may be offices. Confirm production sites and contract manufacturing capabilities before purchasing or visiting.')}</p>
           <p>{tr('资料查阅日期', 'Sources reviewed')} · <time dateTime={checkedOn}>{checkedOn}</time></p>
