@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import SiteHeader from '@/components/SiteHeader'
 import { checkedOn, equipment, findPowerSuppliers, places, powerSuppliers, type DirectoryLanguage, type Equipment, type Place } from '@/lib/power-suppliers'
+import PowerSupplierIcon from './PowerSupplierIcon'
 import PowerSupplierMap, { supplierAddressUrl } from './PowerSupplierMap'
 import styles from './PowerSupplierDirectory.module.css'
 
@@ -28,6 +29,7 @@ export default function PowerSupplierDirectory() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [limit, setLimit] = useState(8)
   const mapHeading = useRef<HTMLHeadingElement>(null)
+  const search = useRef<HTMLInputElement>(null)
   const zh = lang === 'zh'
   const tr = (cn: string, en: string) => zh ? cn : en
   const matching = findPowerSuppliers(query, category, 'all')
@@ -56,27 +58,47 @@ export default function PowerSupplierDirectory() {
     setLimit(8)
   }
 
+  function changeQuery(value: string) {
+    setQuery(value)
+    setCity('all')
+    setLimit(8)
+  }
+
   return (
     <div className={styles.page}>
       <SiteHeader lang={lang} onLanguageChange={changeLanguage} active="power-suppliers" />
       <main className={styles.container}>
         <header className={styles.hero}>
+          <svg className={styles.heroArt} aria-hidden="true" viewBox="0 0 625 210" fill="none" preserveAspectRatio="xMaxYMid slice">
+            <defs>
+              <pattern id="atlas-drafting-grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0v26" /></pattern>
+            </defs>
+            <rect width="625" height="210" fill="url(#atlas-drafting-grid)" stroke="none" />
+            <path d="M144 206C240 200 222 128 318 119S407 30 517 43s115-27 126-58M196 217c90-10 78-74 136-80S419 49 517 59s99-13 133-52M241 222c79-20 77-64 110-67 62-5 76-91 166-80 69 9 93-5 133-30M290 228c66-31 60-53 81-56 67-8 83-88 144-80 74 9 97-5 135-26" />
+            <circle cx="318" cy="119" r="4" /><circle cx="517" cy="43" r="4" />
+            <path d="M458 21h12m-6-6v12M154 170h12m-6-6v12" />
+          </svg>
           <div>
+            <p className={styles.kicker}><span aria-hidden="true" />{tr('供应链目录 / 中国', 'Sourcing directory / China')}</p>
             <h1>{tr('中国电力设备厂商地图', 'China Power Equipment Map')}</h1>
-            <p>{tr('按产品和城市寻找制造商，查看公开资料，直接联系工厂。', 'Find Chinese manufacturers by product and city, then contact them directly.')}</p>
+            <p className={styles.lead}>{tr('从变压器到储能设备，按产品和城市找到厂商，查看地址并直接联系。', 'From transformers to energy storage, find manufacturers by product or city, look up addresses, and contact them directly.')}</p>
           </div>
           <div className={styles.metrics}>
-            <div><strong>{powerSuppliers.length}</strong><span>{tr('已收录厂商', 'Manufacturers')}</span></div>
+            <div><strong>{powerSuppliers.length}</strong><span>{tr('收录厂商', 'Manufacturers')}</span></div>
             <div><strong>{allCities.length}</strong><span>{tr('已覆盖城市', 'Cities')}</span></div>
           </div>
         </header>
 
-        <div className={styles.controls}>
-          <label htmlFor="supplier-search">{tr('搜索厂商、产品或地址', 'Search company, product, or address')}</label>
-          <input id="supplier-search" type="search" value={query} maxLength={160} autoComplete="off"
-            placeholder={tr('试试：变压器、GIS、许继电气', 'Try: transformers, GIS, or XJ Electric')}
-            onChange={event => { setQuery(event.target.value); setCity('all'); setLimit(8) }} />
-          <div className={styles.filters} aria-label={tr('设备类别', 'Equipment categories')}>
+        <div className={styles.controls} role="search">
+          <label htmlFor="supplier-search" className="sr-only">{tr('搜索厂商、产品或地址', 'Search company, product, or address')}</label>
+          <div className={styles.searchField}>
+            <PowerSupplierIcon name="search" />
+            <input ref={search} id="supplier-search" type="search" value={query} maxLength={160} autoComplete="off"
+              placeholder={tr('搜索厂商、产品或地址', 'Search company, product, or address')}
+              onChange={event => changeQuery(event.target.value)} />
+            {query && <button type="button" aria-label={tr('清空搜索', 'Clear search')} onClick={() => { changeQuery(''); search.current?.focus() }}><PowerSupplierIcon name="close" /></button>}
+          </div>
+          <div className={styles.filters} role="group" aria-label={tr('设备类别', 'Equipment categories')}>
             <button type="button" aria-pressed={category === 'all'} onClick={() => { setCategory('all'); setCity('all'); setLimit(8) }}>{tr('全部', 'All equipment')}</button>
             {categories.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={category === key} onClick={() => { setCategory(key); setCity('all'); setLimit(8) }}>{label[lang]}</button>
@@ -87,7 +109,7 @@ export default function PowerSupplierDirectory() {
         <div className={styles.split}>
           <section className={styles.map} aria-labelledby="map-heading">
             <div className={styles.mapHeading}>
-              <h2 id="map-heading" ref={mapHeading} tabIndex={-1}>{tr('按城市浏览', 'Browse by city')}</h2>
+              <h2 id="map-heading" ref={mapHeading} tabIndex={-1}><PowerSupplierIcon name="pin" />{tr('厂商分布', 'Supplier map')}</h2>
               <label className={styles.selectLabel}>
                 <span className="sr-only">{tr('选择城市', 'Select a city')}</span>
                 <select value={city} onChange={event => { setCity(event.target.value as Place | 'all'); setLimit(8) }}>
@@ -98,17 +120,18 @@ export default function PowerSupplierDirectory() {
               </label>
             </div>
             <PowerSupplierMap lang={lang} city={city} counts={cityCounts} onSelect={id => { setCity(city === id ? 'all' : id); setLimit(8) }} />
+            <a className={styles.jump} href="#listing-heading">{zh ? `查看 ${results.length} 家厂商` : `View ${results.length} suppliers`} <PowerSupplierIcon name="down" /></a>
           </section>
 
           <section className={styles.results} aria-labelledby="listing-heading">
             <div className={styles.resultsHeading}>
               <div>
-                <h2 id="listing-heading">{city === 'all' ? tr('厂商目录', 'Manufacturer directory') : places[city][lang]}</h2>
-                <p role="status">{zh ? `找到 ${results.length} 家厂商` : `${results.length} manufacturers found`}</p>
+                <h2 id="listing-heading" tabIndex={-1}>{city === 'all' ? tr('厂商目录', 'Manufacturers') : places[city][lang]}</h2>
+                <p role="status" className={styles.resultCount}>{zh ? `找到 ${results.length} 家厂商` : `${results.length} found`}</p>
               </div>
               {(query || city !== 'all' || category !== 'all') && <button className={styles.utility} onClick={reset} type="button">{tr('清除筛选', 'Clear filters')}</button>}
             </div>
-            {results.length === 0 && <p className={styles.empty}>{tr('暂无匹配记录，试试更短的产品名或英文缩写。', 'No matches yet. Try a shorter product name or an abbreviation.')}</p>}
+            {results.length === 0 && <div className={styles.empty}><PowerSupplierIcon name="search" /><strong>{tr('没有匹配的厂商', 'No matching suppliers')}</strong><p>{tr('试试更短的产品名或英文缩写。', 'Try a shorter product name or abbreviation.')}</p></div>}
             <div className={styles.records}>
               {results.slice(0, limit).map(supplier => {
                 const place = places[supplier.place]
@@ -116,17 +139,22 @@ export default function PowerSupplierDirectory() {
                 const { phone, email, type } = supplier.contact
                 return (
                   <article className={styles.card} key={supplier.id}>
-                    <div className={styles.cardLocation}>
-                      {zh ? place.province : place.region}{place.zh !== place.province && ' / ' + place[lang]}
-                    </div>
+                    <button type="button" className={styles.cardLocation}
+                      aria-label={tr('在地图上看城市', 'View city on map') + ': ' + place[lang]}
+                      onClick={() => {
+                        setCity(supplier.place)
+                        setLimit(8)
+                        mapHeading.current?.focus({ preventScroll: true })
+                        mapHeading.current?.scrollIntoView({ block: 'start' })
+                      }}><PowerSupplierIcon name="pin" />{place[lang]}{place.zh !== place.province && ' · ' + (zh ? place.province : place.region)}</button>
                     <h3>{supplier.name[lang]}</h3>
                     <p className={styles.about}>{supplier.about[lang]}</p>
                     <ul className={styles.products} aria-label={tr('主要产品', 'Main products')}>
                       {supplier.products.map(product => <li key={product.en}>{product[lang]}</li>)}
                     </ul>
                     <dl className={styles.details}>
-                      <div><dt>{addressLabels[supplier.addressType][lang]}</dt><dd>{supplier.address[lang]}</dd></div>
-                      <div><dt>{contactLabels[type][lang]}</dt><dd>
+                      <div><dt><PowerSupplierIcon name="pin" />{addressLabels[supplier.addressType][lang]}</dt><dd>{supplier.address[lang]}</dd></div>
+                      <div><dt><PowerSupplierIcon name="contact" />{contactLabels[type][lang]}</dt><dd>
                         {phone && (phone.startsWith('400') && !zh
                           ? <span>{phone} (China hotline)</span>
                           : <a href={'tel:' + phone.replace(/[\s-]/g, '')}>{phone}</a>)}
@@ -134,15 +162,9 @@ export default function PowerSupplierDirectory() {
                       </dd></div>
                     </dl>
                     <div className={styles.actions}>
-                      <a href={supplierAddressUrl(supplier.address.zh, supplier.place)} target="_blank" rel="noreferrer" title={tr('在高德地图中搜索', 'Search on Amap')}>{tr('查详细地址', 'Look up address')} <span aria-hidden="true">↗</span></a>
-                      <button type="button" onClick={() => {
-                        setCity(supplier.place)
-                        setLimit(8)
-                        mapHeading.current?.focus({ preventScroll: true })
-                        mapHeading.current?.scrollIntoView({ block: 'start' })
-                      }}>{tr('在地图上看城市', 'View city on map')}</button>
-                      <a href={supplier.sources[0]} target="_blank" rel="noreferrer">{tr('联系与出处', 'Contact & source')} <span aria-hidden="true">↗</span></a>
-                      {supplier.sources.length > 1 && <button type="button" aria-expanded={isOpen} aria-controls={`sources-${supplier.id}`} onClick={() => setExpanded(isOpen ? null : supplier.id)}>{tr('更多出处', 'More sources')}</button>}
+                      <a className={styles.addressAction} href={supplierAddressUrl(supplier.address.zh, supplier.place)} target="_blank" rel="noreferrer" title={tr('在高德地图中搜索', 'Search on Amap')}>{tr('查详细地址', 'Look up address')} <PowerSupplierIcon name="external" /></a>
+                      <a href={supplier.sources[0]} target="_blank" rel="noreferrer">{tr('联系与出处', 'Contact & source')} <PowerSupplierIcon name="external" /></a>
+                      {supplier.sources.length > 1 && <button type="button" aria-expanded={isOpen} aria-controls={`sources-${supplier.id}`} onClick={() => setExpanded(isOpen ? null : supplier.id)}>{tr('更多出处', 'More sources')} <PowerSupplierIcon name="chevron" /></button>}
                     </div>
                     {supplier.sources.length > 1 && <ul id={`sources-${supplier.id}`} hidden={!isOpen} className={styles.sources}>
                       {supplier.sources.slice(1).map(url => <li key={url}><a href={url} target="_blank" rel="noreferrer">{new URL(url).hostname} ↗</a></li>)}

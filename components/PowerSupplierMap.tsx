@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Map as StreetMap, Marker, LngLatBoundsLike } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { places, type DirectoryLanguage, type Place } from '@/lib/power-suppliers'
+import PowerSupplierIcon from './PowerSupplierIcon'
 import styles from './PowerSupplierDirectory.module.css'
 
 const streetStyle = 'https://tiles.openfreemap.org/styles/liberty'
@@ -49,7 +50,7 @@ function satelliteUrl(camera: Camera, lang: DirectoryLanguage) {
     level: String(Math.max(3, Math.min(19, Math.round(camera.zoom)))),
     zoom: 'true',
     scale: 'true',
-    disable_scroll: 'true',
+    disable_scroll: 'false',
     locale: lang === 'zh' ? 'zh-cn' : 'en',
   })
   return 'https://www.arcgis.com/apps/Embed/index.html?' + params
@@ -87,18 +88,14 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
         style: streetStyle,
         bounds: countryBounds,
         fitBoundsOptions: { padding: 22 },
-        minZoom: 3,
+        minZoom: 1.5,
         maxZoom: 19,
         dragRotate: false,
         pitchWithRotate: false,
-        cooperativeGestures: true,
         localIdeographFontFamily: '"Noto Sans CJK SC", "Microsoft YaHei", sans-serif',
         locale: lang === 'zh' ? {
           'NavigationControl.ZoomIn': '放大',
           'NavigationControl.ZoomOut': '缩小',
-          'ScrollZoomBlocker.CtrlMessage': '按住 Ctrl 并滚动可缩放地图',
-          'ScrollZoomBlocker.CmdMessage': '按住 Command 并滚动可缩放地图',
-          'TouchPanBlocker.Message': '用两根手指移动地图',
         } : undefined,
       })
       map.current = instance
@@ -182,10 +179,12 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
 
   return (
     <>
-      <div className={styles.mapToolbar} role="group" aria-label={tr('地图图层', 'Map layers')}>
-        <button type="button" aria-pressed={mode === 'street'} onClick={() => switchMode('street')}>{tr('街道', 'Street')}</button>
-        <button type="button" aria-pressed={mode === 'satellite'} onClick={() => switchMode('satellite')}>{tr('卫星', 'Satellite')}</button>
-        <button type="button" className={styles.mapReset} disabled={mode === 'street' && status !== 'ready'} onClick={resetView}>{tr('复位视图', 'Reset view')}</button>
+      <div className={styles.mapToolbar}>
+        <div className={styles.layerPicker} role="group" aria-label={tr('地图图层', 'Map layers')}>
+          <button type="button" aria-pressed={mode === 'street'} onClick={() => switchMode('street')}><PowerSupplierIcon name="layers" />{tr('街道', 'Street')}</button>
+          <button type="button" aria-pressed={mode === 'satellite'} onClick={() => switchMode('satellite')}><PowerSupplierIcon name="satellite" />{tr('卫星', 'Satellite')}</button>
+        </div>
+        <button type="button" className={styles.mapReset} disabled={mode === 'street' && status !== 'ready'} onClick={resetView}><PowerSupplierIcon name="reset" />{tr('复位视图', 'Reset view')}</button>
       </div>
       <div className={styles.mapCanvas}>
         <div ref={host} className={styles.mapLayer} hidden={mode !== 'street'} aria-label={tr('可交互街道地图', 'Interactive street map')} />
@@ -202,7 +201,7 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
         {mode === 'satellite' && <iframe key={satelliteReset} className={styles.mapLayer} title={tr('可交互卫星地图', 'Interactive satellite map')} src={imageryUrl} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
       </div>
       <div className={styles.mapCaption}>
-        <span>{tr('拖动、用 + / − 或双指缩放。标记为城市范围，门牌请用厂商卡片的「查详细地址」。', 'Drag, use + / −, or pinch to explore. Markers are city-level; use “Look up address” for individual addresses.')}</span>
+        <span className={styles.mapKey}>{tr('数字为该城市的匹配厂商数；门牌见厂商卡片。', 'Markers show matches by city. See supplier cards for exact addresses.')}</span>
         {mode === 'satellite'
           ? <a href={imageryUrl} target="_blank" rel="noreferrer">{tr('单独打开卫星地图', 'Open satellite map separately')} ↗</a>
           : <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{tr('反馈街道地图数据', 'Report a street map issue')} ↗</a>}
