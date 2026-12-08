@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import PowerSupplierDirectory from '@/components/PowerSupplierDirectory'
 
 export const metadata: Metadata = {
-  title: '中国电力设备厂商地图 | China Power Equipment Suppliers',
-  description: 'Find Chinese manufacturers of power transformers, switchgear, cables, generation equipment and more. Browse public contacts and supplier sources.',
+  title: '中国制造厂商地图 | China Manufacturing Suppliers',
+  description: 'Find Chinese manufacturers, component suppliers and contract manufacturers across power equipment, motors, civilian drones, smartphone hardware and machinery.',
   alternates: { canonical: 'https://www.shawnwick.com/power-suppliers' },
 }
 

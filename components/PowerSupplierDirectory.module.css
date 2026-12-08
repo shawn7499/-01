@@ -63,6 +63,8 @@
 }
 .filters button:hover, .utility:hover { border-color: var(--forest); color: var(--forest); }
 .filters button[aria-pressed="true"] { background: var(--forest); color: #fff; border-color: var(--forest); font-weight: 650; }
+.subFilters { padding-top: .4rem; }
+.subFilters button[aria-pressed="true"] { background: #edf1e7; color: var(--forest); border-color: var(--forest); }
 
 .atlas { display: grid; gap: clamp(1.1rem, 2vw, 1.7rem); }
 .map, .card, .empty { border: 1px solid var(--line); border-radius: .65rem; background: var(--paper); box-shadow: 0 2px 6px #273d1909; }
@@ -118,6 +120,8 @@
 .records { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; }
 .card { min-width: 0; }
 .card, .empty { padding: clamp(.84rem, 1.6vw, 1.15rem); }
+.cardMeta { display: flex; align-items: baseline; flex-wrap: wrap; gap: .12rem .6rem; }
+.cardMeta > span { font-size: .72rem; color: var(--muted); }
 .cardLocation { display: inline-flex; gap: .25rem; align-items: center; color: var(--accent); font-size: .75rem; font-weight: 650; min-height: 1.65rem; border-radius: .2rem; }
 .cardLocation svg, .details svg { width: .9rem; height: .9rem; flex: none; }
 .cardLocation:hover { text-decoration: underline; text-underline-offset: 3px; }

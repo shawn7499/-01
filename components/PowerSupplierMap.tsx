@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Map as StreetMap, Marker, LngLatBoundsLike } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { places, type DirectoryLanguage, type Place } from '@/lib/power-suppliers'
+import { places, type Place } from '@/lib/factory-suppliers'
+import type { DirectoryLanguage } from '@/lib/power-suppliers'
 import PowerSupplierIcon from './PowerSupplierIcon'
 import styles from './PowerSupplierDirectory.module.css'
 
@@ -23,6 +24,9 @@ const centers: Record<Place, [number, number]> = {
   shanghai: [121.47, 31.23], hefei: [117.23, 31.82], wuhan: [114.30, 30.59],
   changsha: [112.94, 28.23], hengyang: [112.57, 26.89], yueqing: [120.97, 28.11],
   nanchang: [115.86, 28.68], chengdu: [104.07, 30.67],
+  shaoxing: [120.58, 30.00], jiamusi: [130.32, 46.80], zhongshan: [113.39, 22.52],
+  shenzhen: [114.06, 22.54], guangzhou: [113.26, 23.13], yuyao: [121.15, 30.04],
+  huizhou: [114.42, 23.11], dongguan: [113.75, 23.02], liuyang: [113.64, 28.16], fogang: [113.53, 23.88],
 }
 
 type Camera = { center: [number, number]; zoom: number }

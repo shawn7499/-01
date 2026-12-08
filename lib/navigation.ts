@@ -22,8 +22,8 @@ const powerSuppliersNav: NavItem = {
   href: '/power-suppliers',
   label: { en: 'Factory Map', zh: '工厂地图' },
   subtitle: {
-    en: 'Find Chinese power equipment manufacturers and their public contacts.',
-    zh: '按城市和产品查找中国电力设备生产厂商。',
+    en: 'Find Chinese manufacturers, component suppliers and contract manufacturers.',
+    zh: '按行业、产品和城市查找中国厂商和代工合作伙伴。',
   },
 }
 

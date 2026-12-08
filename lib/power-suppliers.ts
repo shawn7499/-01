@@ -39,16 +39,17 @@ export const places = {
   chengdu: { zh: '成都', en: 'Chengdu', province: '四川', region: 'Sichuan', x: 46, y: 69 },
 } as const
 export type Place = keyof typeof places
-type Supplier = {
+export type SupplierRecord<Category extends string, City extends string> = {
   id: string
-  place: Place
+  place: City
   name: Copy
   address: Copy
   addressType: 'office' | 'base' | 'public'
+  addressPrecision?: 'district'
   about: Copy
   products: Copy[]
-  categories: Equipment[]
-  contact: { phone?: string; email?: string; type: 'sales' | 'service' | 'general' | 'disclosure' }
+  categories: Category[]
+  contact: { phone?: string; email?: string; url?: string; type: 'sales' | 'service' | 'general' | 'disclosure' }
   sources: readonly [string, ...string[]]
 }
 
@@ -57,7 +58,7 @@ const ztt = 'https://www.ztt.cn/aspx/main/contact.aspx?category_id=49'
 const goldcup = 'https://www.gold-cup.cn/fwzc.html'
 const zttGrid = 'https://www.ztt.cn/aspx/main/industrys_list.aspx?category_id=230'
 
-export const powerSuppliers: Supplier[] = [
+export const powerSuppliers: SupplierRecord<Equipment, Place>[] = [
   { id: 'xjec', place: 'xuchang', name: B('许继电气股份有限公司', 'XJ Electric Co., Ltd.'),
     address: B('河南省许昌市许继大道1298号', '1298 Xuji Avenue, Xuchang, Henan'), addressType: 'office',
     about: B('研发和生产智能变配电、直流输电、计量及充换电设备。', 'Manufactures smart substation, HVDC, metering and charging equipment.'),
@@ -217,28 +218,3 @@ export const powerSuppliers: Supplier[] = [
 ]
 
 export const checkedOn = '2026-12-08'
-
-const separators = new RegExp('[^\\p{L}\\p{N}]+', 'gu')
-const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(separators, ' ').trim()
-
-function searchText(supplier: Supplier) {
-  const place = places[supplier.place]
-  return normalize([
-    supplier.id, ...Object.values(supplier.name), ...Object.values(supplier.address),
-    place.zh, place.en, place.province, place.region,
-    ...supplier.products.flatMap(product => [product.zh, product.en]),
-    ...supplier.categories.flatMap(category => [equipment[category].zh, equipment[category].en]),
-  ].join(' '))
-}
-
-const searchIndex = new Map(powerSuppliers.map(s => [s.id, searchText(s)]))
-
-export function findPowerSuppliers(query: string, category: Equipment | 'all', place: Place | 'all') {
-  const terms = normalize(query).split(' ').filter(Boolean)
-  return powerSuppliers.filter(supplier => {
-    if (category !== 'all' && !supplier.categories.includes(category)) return false
-    if (place !== 'all' && supplier.place !== place) return false
-    const haystack = searchIndex.get(supplier.id) || ''
-    return terms.every(term => haystack.includes(term))
-  })
-}
