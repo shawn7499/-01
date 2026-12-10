@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Map as StreetMap, Marker, LngLatBoundsLike } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { places, type Place } from '@/lib/factory-suppliers'
+import { sourcingPlaces } from '@/lib/sourcing-places'
 import type { DirectoryLanguage } from '@/lib/power-suppliers'
 import PowerSupplierIcon from './PowerSupplierIcon'
 import styles from './PowerSupplierDirectory.module.css'
@@ -14,7 +15,8 @@ const countryBounds: LngLatBoundsLike = [[73, 17], [135, 54]]
 const cityZoom = 12
 
 // Approximate city centers in WGS84, not supplier or factory coordinates.
-const centers: Record<Place, [number, number]> = {
+const centers: Partial<Record<Place, [number, number]>> = {
+  ...Object.fromEntries(Object.entries(sourcingPlaces).map(([id, place]) => [id, place.center])),
   changji: [87.31, 44.01], xian: [108.94, 34.26], baoding: [115.46, 38.87],
   beijing: [116.41, 39.90], xuchang: [113.85, 34.04], pingdingshan: [113.19, 33.77],
   qingdao: [120.38, 36.07], dalian: [121.61, 38.91], harbin: [126.64, 45.76],
@@ -44,12 +46,14 @@ type Props = {
 }
 
 function showArea(map: StreetMap, city: Props['city']) {
-  if (city === 'all') map.fitBounds(countryBounds, { padding: 22, duration: 0 })
-  else map.jumpTo({ center: centers[city], zoom: cityZoom })
+  const center = city === 'all' ? undefined : centers[city]
+  if (center) map.jumpTo({ center, zoom: cityZoom })
+  else map.fitBounds(countryBounds, { padding: 22, duration: 0 })
 }
 
 export function supplierAddressUrl(address: string, city: Place) {
-  const params = new URLSearchParams({ keyword: address, city: places[city].zh, view: 'map', src: 'shawnwick.com', callnative: '0' })
+  const params = new URLSearchParams({ keyword: address, view: 'map', src: 'shawnwick.com', callnative: '0' })
+  if (city !== 'unlocated') params.set('city', places[city].zh)
   return 'https://uri.amap.com/search?' + params
 }
 
@@ -115,13 +119,15 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
   }, [city, status])
 
   useEffect(() => {
-    if (status !== 'ready' || !map.current) return
+    if (status !== 'ready' || !map.current || city === 'unlocated') return
     const instance = map.current
     let stopped = false
     const markers: Marker[] = []
     void import('maplibre-gl').then(({ Marker }) => {
       if (stopped) return
       counts.forEach((count, id) => {
+        const center = centers[id]
+        if (!center) return
         const label = zh ? `${places[id].zh}，${count} 家厂商` : `${places[id].en}, ${count} manufacturers`
         const button = document.createElement('button')
         button.type = 'button'
@@ -131,7 +137,7 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
         button.setAttribute('aria-label', label)
         button.setAttribute('aria-pressed', String(city === id))
         button.addEventListener('click', () => select.current(id))
-        markers.push(new Marker({ element: button }).setLngLat(centers[id]).addTo(instance))
+        markers.push(new Marker({ element: button }).setLngLat(center).addTo(instance))
       })
     })
     return () => {
@@ -161,7 +167,7 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
         )}
       </div>
       <div className={styles.mapCaption}>
-        <span className={styles.mapKey}>{tr('数字为该城市的匹配厂商数；门牌见厂商卡片。', 'Markers show matches by city. See supplier cards for exact addresses.')}</span>
+        <span className={styles.mapKey}>{tr('标记按城市汇总，含厂址待核的记录；城市待核的厂商只在目录中显示。', 'Markers group records by city and may include unconfirmed plant addresses. Records with unconfirmed cities are listed only in the directory.')}</span>
         <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{tr('反馈街道地图数据', 'Report a street map issue')} ↗</a>
       </div>
     </>

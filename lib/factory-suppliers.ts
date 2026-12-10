@@ -1,11 +1,15 @@
 import { equipment, places as powerPlaces, powerSuppliers, type SupplierRecord } from './power-suppliers'
 import { exportSuppliers } from './export-suppliers'
 import { topExportSuppliers } from './top-export-suppliers'
+import { publicRosterSuppliers } from './public-roster-suppliers'
+import { sourcingPlaces } from './sourcing-places'
 
 const B = (zh: string, en: string) => ({ zh, en })
 
 export const places = {
   ...powerPlaces,
+  ...sourcingPlaces,
+  unlocated: { zh: '城市待核', en: 'City unconfirmed', province: '', region: '' },
   shaoxing: { zh: '绍兴', en: 'Shaoxing', province: '浙江', region: 'Zhejiang' },
   jiamusi: { zh: '佳木斯', en: 'Jiamusi', province: '黑龙江', region: 'Heilongjiang' },
   zhongshan: { zh: '中山', en: 'Zhongshan', province: '广东', region: 'Guangdong' },
@@ -54,6 +58,8 @@ export const industries = {
   furniture: B('家具', 'Furniture'),
   materials: B('钢材与塑料制品', 'Steel & plastics'),
   consumer: B('消费品与运动用品', 'Consumer & sporting goods'),
+  foodCare: B('食品与个护', 'Food & personal care'),
+  building: B('建材与卫浴', 'Building & bath'),
   processing: B('炼化与贵金属', 'Refining & precious metals'),
 }
 export type Industry = keyof typeof industries
@@ -87,8 +93,12 @@ const categories = {
   homeCooling: B('空调与制冷', 'Air conditioning & refrigeration'),
   laundry: B('洗护电器', 'Laundry appliances'),
   kitchen: B('厨房与小家电', 'Kitchen & small appliances'),
+  generalAppliance: B('家用电器', 'Home appliances'),
+  consumerElectronics: B('消费电子', 'Consumer electronics'),
   fabric: B('纱线与面料', 'Yarns & fabrics'),
   apparel: B('成衣与服装代工', 'Garments & apparel OEM'),
+  homeTextiles: B('家用纺织品', 'Home textiles'),
+  apparelAccessories: B('服饰配件', 'Apparel accessories'),
   officeFurniture: B('办公家具', 'Office furniture'),
   homeFurniture: B('家居家具', 'Home furniture'),
   steel: B('钢材', 'Steel products'),
@@ -102,28 +112,56 @@ const categories = {
   lighting: B('照明灯具', 'Lighting'),
   consumerGoods: B('箱包、鞋履与玩具', 'Bags, footwear & toys'),
   sportingGoods: B('运动与游戏器材', 'Sports & gaming equipment'),
+  generalFurniture: B('家具', 'Furniture'),
+  hardwareTools: B('五金与工具', 'Hardware & tools'),
+  generalMachinery: B('通用及加工机械', 'General & processing machinery'),
+  kitchenware: B('餐厨用具', 'Kitchenware & tableware'),
+  household: B('日用家居与收纳', 'Household goods & storage'),
+  decorGifts: B('家居装饰、工艺与礼品', 'Décor, crafts & gifts'),
+  garden: B('园林与庭院用品', 'Garden & patio supplies'),
+  toys: B('玩具', 'Toys'),
+  bags: B('箱包', 'Bags & luggage'),
+  footwear: B('鞋履', 'Footwear'),
+  stationery: B('办公文具', 'Office & stationery'),
+  babyPet: B('母婴与宠物用品', 'Baby & pet products'),
+  watchesEyewear: B('钟表与眼镜', 'Watches & eyewear'),
+  food: B('食品', 'Food'),
+  personalCare: B('化妆品与个护', 'Cosmetics & personal care'),
+  health: B('医药与医疗器械', 'Health & medical devices'),
+  buildingMaterials: B('建筑与装饰材料', 'Building & finishing materials'),
+  bathroom: B('卫浴与浴室用品', 'Sanitary ware & bath'),
+  chemicalMaterials: B('新材料及化工产品', 'Advanced materials & chemicals'),
+  newEnergy: B('新能源产品', 'New energy products'),
+  generalPower: B('动力与电力设备', 'General power equipment'),
   structuralSteel: B('钢结构', 'Steel structures'),
   refinedGoods: B('炼化产品与精炼金属', 'Refined oils & metals'),
 }
 export type ProductCategory = keyof typeof categories
 export const filters: Record<Industry, readonly ProductCategory[]> = {
-  power: [...Object.keys(equipment) as (keyof typeof equipment)[], 'batteryCells'],
+  power: [...Object.keys(equipment) as (keyof typeof equipment)[], 'batteryCells', 'newEnergy', 'generalPower'],
   motors: ['industrialMotor', 'applianceMotor', 'servoMotor', 'droneMotor'],
   drones: ['droneAircraft', 'droneMotor', 'dronePropulsion', 'droneControl', 'droneBattery', 'droneImaging', 'droneFrame'],
   phones: ['phoneOdm', 'phoneDisplay', 'phoneCamera', 'phoneBattery', 'phoneParts'],
-  machinery: ['machineryCnc', 'machinerySheet', 'machineryAssembly', 'heavyMachines', 'flowEquipment'],
-  electronics: ['computer', 'computerParts', 'foundry', 'chipPackaging', 'electricalComponents'],
+  machinery: ['machineryCnc', 'machinerySheet', 'machineryAssembly', 'heavyMachines', 'flowEquipment', 'generalMachinery', 'hardwareTools'],
+  electronics: ['computer', 'computerParts', 'foundry', 'chipPackaging', 'electricalComponents', 'consumerElectronics'],
   automotive: ['vehicles', 'autoParts', 'automotiveSupply'],
-  appliances: ['homeCooling', 'laundry', 'kitchen', 'lighting'],
-  textiles: ['fabric', 'apparel'],
-  furniture: ['officeFurniture', 'homeFurniture'],
-  materials: ['steel', 'packaging', 'pipe', 'structuralSteel'],
-  consumer: ['consumerGoods', 'sportingGoods'],
+  appliances: ['homeCooling', 'laundry', 'kitchen', 'lighting', 'generalAppliance'],
+  textiles: ['fabric', 'apparel', 'homeTextiles', 'apparelAccessories'],
+  furniture: ['officeFurniture', 'homeFurniture', 'generalFurniture'],
+  materials: ['steel', 'packaging', 'pipe', 'structuralSteel', 'chemicalMaterials'],
+  consumer: ['consumerGoods', 'toys', 'bags', 'footwear', 'sportingGoods', 'kitchenware', 'household', 'decorGifts', 'garden', 'stationery', 'babyPet', 'watchesEyewear'],
+  foodCare: ['food', 'personalCare', 'health'],
+  building: ['buildingMaterials', 'bathroom'],
   processing: ['refinedGoods'],
 }
 export { categories }
 
-export type FactorySupplier = SupplierRecord<ProductCategory, Place> & { industry: Industry; also?: Industry[]; keywords?: string[] }
+export type FactorySupplier = SupplierRecord<ProductCategory, Place> & {
+  industry: Industry
+  also?: Industry[]
+  keywords?: string[]
+  publicRoster?: 'fair' | 'cosmetics'
+}
 
 const moreSuppliers: FactorySupplier[] = [
   { id: 'wolong', industry: 'motors', place: 'shaoxing', name: B('卧龙电气驱动集团股份有限公司', 'Wolong Electric Group Co., Ltd.'),
@@ -272,11 +310,18 @@ const moreSuppliers: FactorySupplier[] = [
     sources: ['https://www.topstarltd.com/lang-cn/contact.html', 'https://www.topstarltd.com/'] },
 ]
 
-export const factorySuppliers: FactorySupplier[] = [
+const detailedSuppliers: FactorySupplier[] = [
   ...powerSuppliers.map((supplier): FactorySupplier => ({ ...supplier, industry: 'power' })),
   ...moreSuppliers,
   ...exportSuppliers,
   ...topExportSuppliers,
+]
+
+const companyKey = (name: string) => name.normalize('NFKC').replace(/\s/g, '')
+const companyNames = new Set(detailedSuppliers.map(supplier => companyKey(supplier.name.zh)))
+export const factorySuppliers = [
+  ...detailedSuppliers,
+  ...publicRosterSuppliers(places).filter(supplier => !companyNames.has(companyKey(supplier.name.zh))),
 ]
 
 const separators = new RegExp('[^\\p{L}\\p{N}]+', 'gu')

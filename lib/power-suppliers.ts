@@ -44,12 +44,12 @@ export type SupplierRecord<Category extends string, City extends string> = {
   place: City
   name: Copy
   address: Copy
-  addressType: 'office' | 'base' | 'public'
-  addressPrecision?: 'district'
+  addressType: 'office' | 'base' | 'public' | 'region' | 'name' | 'unknown'
+  addressPrecision?: 'district' | 'city' | 'unknown'
   about: Copy
   products: Copy[]
   categories: Category[]
-  contact: { phone?: string; email?: string; url?: string; type: 'sales' | 'service' | 'general' | 'disclosure' }
+  contact: { phone?: string; email?: string; url?: string; type: 'sales' | 'service' | 'general' | 'disclosure' | 'unlisted' }
   sources: readonly [string, ...string[]]
 }
 

@@ -131,13 +131,19 @@
 .details dt { display: flex; align-items: center; gap: .32rem; color: var(--muted); font-size: .74rem; }
 .details dd { margin-top: .17rem; margin-left: 1.22rem; display: flex; flex-wrap: wrap; gap: .25rem .65rem; font-size: .82rem; overflow-wrap: anywhere; }
 .actions { margin-top: .63rem; display: flex; gap: .25rem .65rem; align-items: center; flex-wrap: wrap; }
-.actions a, .actions button, .more { display: inline-flex; align-items: center; gap: .25rem; font-size: .76rem; min-height: 2.2rem; color: var(--forest); }
+.actions a, .actions button { display: inline-flex; align-items: center; gap: .25rem; font-size: .76rem; min-height: 2.2rem; color: var(--forest); }
 .actions .addressAction { padding: .22rem .55rem; border: 1px solid #b2c9bb; border-radius: .32rem; background: #eff4eb; font-weight: 700; }
 .actions :is(a, button):hover { text-decoration: underline; text-underline-offset: 3px; }
 .actions svg { width: .84rem; height: .84rem; }
 .actions button[aria-expanded="true"] svg { transform: rotate(180deg); }
 .sources { margin-top: .45rem; font-size: .76rem; }
-.more { display: flex; justify-content: space-between; margin-top: .72rem; width: 100%; padding: .62rem .8rem; border: 1px solid #c9d5c9; border-radius: .4rem; background: var(--paper); }
+.directoryScope { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .85rem; margin-top: .55rem; font-size: .76rem; color: var(--forest); }
+.directoryScope label { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; font-weight: 600; cursor: pointer; }
+.directoryScope input { accent-color: var(--forest); width: .95rem; height: .95rem; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: .3rem; margin-top: .75rem; font-size: .76rem; color: var(--forest); }
+.pagination span { font-variant-numeric: tabular-nums; text-align: center; }
+.pagination button { padding: .4rem .65rem; min-height: 2.5rem; border: 1px solid #c9d5c9; border-radius: .4rem; background: var(--paper); }
+.pagination button:disabled { opacity: .5; cursor: not-allowed; }
 .empty { display: grid; gap: .4rem; font-size: .85rem; color: var(--muted); }
 .empty svg { color: var(--accent); }
 .empty strong { color: var(--ink); font-size: 1rem; }
