@@ -1,5 +1,6 @@
 import { equipment, places as powerPlaces, powerSuppliers, type SupplierRecord } from './power-suppliers'
 import { exportSuppliers } from './export-suppliers'
+import { topExportSuppliers } from './top-export-suppliers'
 
 const B = (zh: string, en: string) => ({ zh, en })
 
@@ -28,6 +29,15 @@ export const places = {
   huangshan: { zh: '黄山', en: 'Huangshan', province: '安徽', region: 'Anhui' },
   anshan: { zh: '鞍山', en: 'Anshan', province: '辽宁', region: 'Liaoning' },
   jiangyin: { zh: '江阴', en: 'Jiangyin', province: '江苏', region: 'Jiangsu' },
+  ningde: { zh: '宁德', en: 'Ningde', province: '福建', region: 'Fujian' },
+  shantou: { zh: '汕头', en: 'Shantou', province: '广东', region: 'Guangdong' },
+  shanghang: { zh: '上杭', en: 'Shanghang', province: '福建', region: 'Fujian' },
+  zhaoyuan: { zh: '招远', en: 'Zhaoyuan', province: '山东', region: 'Shandong' },
+  jiaxing: { zh: '嘉兴', en: 'Jiaxing', province: '浙江', region: 'Zhejiang' },
+  xuzhou: { zh: '徐州', en: 'Xuzhou', province: '江苏', region: 'Jiangsu' },
+  jinjiang: { zh: '晋江', en: 'Jinjiang', province: '福建', region: 'Fujian' },
+  weifang: { zh: '潍坊', en: 'Weifang', province: '山东', region: 'Shandong' },
+  dezhou: { zh: '德州', en: 'Dezhou', province: '山东', region: 'Shandong' },
 } as const
 export type Place = keyof typeof places
 
@@ -43,6 +53,8 @@ export const industries = {
   textiles: B('纺织服装', 'Textiles & apparel'),
   furniture: B('家具', 'Furniture'),
   materials: B('钢材与塑料制品', 'Steel & plastics'),
+  consumer: B('消费品与运动用品', 'Consumer & sporting goods'),
+  processing: B('炼化与贵金属', 'Refining & precious metals'),
 }
 export type Industry = keyof typeof industries
 
@@ -82,20 +94,32 @@ const categories = {
   steel: B('钢材', 'Steel products'),
   packaging: B('塑料薄膜与包装', 'Plastic film & packaging'),
   pipe: B('塑料管材与管件', 'Plastic pipes & fittings'),
+  automotiveSupply: B('商用车、摩托车与轮胎', 'Trucks, motorcycles & tyres'),
+  electricalComponents: B('电子与电气元件', 'Electronic & electrical components'),
+  batteryCells: B('电池与光伏组件', 'Batteries & solar modules'),
+  heavyMachines: B('船舶与工程装备', 'Vessels & heavy equipment'),
+  flowEquipment: B('压缩机、阀门与过滤', 'Compressors, valves & filtration'),
+  lighting: B('照明灯具', 'Lighting'),
+  consumerGoods: B('箱包、鞋履与玩具', 'Bags, footwear & toys'),
+  sportingGoods: B('运动与游戏器材', 'Sports & gaming equipment'),
+  structuralSteel: B('钢结构', 'Steel structures'),
+  refinedGoods: B('炼化产品与精炼金属', 'Refined oils & metals'),
 }
 export type ProductCategory = keyof typeof categories
 export const filters: Record<Industry, readonly ProductCategory[]> = {
-  power: Object.keys(equipment) as (keyof typeof equipment)[],
+  power: [...Object.keys(equipment) as (keyof typeof equipment)[], 'batteryCells'],
   motors: ['industrialMotor', 'applianceMotor', 'servoMotor', 'droneMotor'],
   drones: ['droneAircraft', 'droneMotor', 'dronePropulsion', 'droneControl', 'droneBattery', 'droneImaging', 'droneFrame'],
   phones: ['phoneOdm', 'phoneDisplay', 'phoneCamera', 'phoneBattery', 'phoneParts'],
-  machinery: ['machineryCnc', 'machinerySheet', 'machineryAssembly'],
-  electronics: ['computer', 'computerParts', 'foundry', 'chipPackaging'],
-  automotive: ['vehicles', 'autoParts'],
-  appliances: ['homeCooling', 'laundry', 'kitchen'],
+  machinery: ['machineryCnc', 'machinerySheet', 'machineryAssembly', 'heavyMachines', 'flowEquipment'],
+  electronics: ['computer', 'computerParts', 'foundry', 'chipPackaging', 'electricalComponents'],
+  automotive: ['vehicles', 'autoParts', 'automotiveSupply'],
+  appliances: ['homeCooling', 'laundry', 'kitchen', 'lighting'],
   textiles: ['fabric', 'apparel'],
   furniture: ['officeFurniture', 'homeFurniture'],
-  materials: ['steel', 'packaging', 'pipe'],
+  materials: ['steel', 'packaging', 'pipe', 'structuralSteel'],
+  consumer: ['consumerGoods', 'sportingGoods'],
+  processing: ['refinedGoods'],
 }
 export { categories }
 
@@ -252,6 +276,7 @@ export const factorySuppliers: FactorySupplier[] = [
   ...powerSuppliers.map((supplier): FactorySupplier => ({ ...supplier, industry: 'power' })),
   ...moreSuppliers,
   ...exportSuppliers,
+  ...topExportSuppliers,
 ]
 
 const separators = new RegExp('[^\\p{L}\\p{N}]+', 'gu')

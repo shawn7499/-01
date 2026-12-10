@@ -1,0 +1,62 @@
+type ExportHeading = readonly [code: string | null, zh: string, en: string, suppliers?: readonly string[]]
+
+// Rank order from the cited 2025 chart. Supplier matches are editorial, not customs declarations.
+const headings: ExportHeading[] = [
+  ['8517', '手机与通信设备', 'Phones & communications equipment', ['huaqin', 'longcheer']],
+  ['8542', '集成电路', 'Integrated circuits', ['smic', 'jcet']],
+  ['8471', '计算机与数据处理设备', 'Computers & data processing machines', ['lcfc']],
+  ['9999', '未分类商品（统计项）', 'Unspecified commodities (statistical category)'],
+  ['8703', '乘用车', 'Passenger vehicles', ['byd-vehicles', 'chery-vehicles']],
+  ['8507', '蓄电池', 'Electric accumulators', ['catl-top', 'desay-huizhou']],
+  ['8708', '汽车零部件与附件', 'Vehicle parts & accessories', ['tuopu']],
+  ['8504', '变压器与静止式变流器', 'Transformers & static converters', ['tbea', 'xd', 'sungrow']],
+  ['8524', '平板显示模组', 'Flat-panel display modules', ['boe']],
+  ['8541', '半导体器件与光伏组件', 'Semiconductor devices & photovoltaic modules', ['longi-top']],
+  ['8901', '邮轮及客货运输船舶', 'Cruise and cargo vessels', ['sws-top']],
+  ['8473', '办公机器与计算机零部件', 'Parts for office and computing machines', ['usi']],
+  ['2710', '成品油及其他石油制品', 'Refined petroleum oils', ['zrcc-top']],
+  ['8544', '绝缘电线、电缆与光缆', 'Insulated wires and cables', ['hengtong', 'baosheng', 'ztt-grid']],
+  ['9405', '灯具与照明装置', 'Luminaires & lighting fittings', ['opple-top']],
+  ['9403', '其他家具及其零件', 'Other furniture & parts', ['sunon-office', 'kuka-home']],
+  ['9503', '玩具、模型与童车', 'Toys, models & wheeled toys', ['rastar-top']],
+  ['8528', '显示器、投影机与电视', 'Monitors, projectors & televisions', ['tpv-top']],
+  ['3926', '其他塑料制品', 'Other articles of plastics', ['rapiddirect']],
+  ['8516', '电热器具', 'Electric heating appliances', ['galanz', 'midea']],
+  ['4202', '行李箱、手袋与其他箱包', 'Luggage, bags & similar containers', ['korrun-top']],
+  ['8414', '气泵、压缩机与风机', 'Pumps for air, compressors & fans', ['kaishan-top']],
+  ['9401', '座具及其零件', 'Seats & parts', ['ue-furniture', 'henglin']],
+  ['8415', '空气调节设备', 'Air conditioning equipment', ['gree', 'midea']],
+  ['8534', '印刷电路', 'Printed circuits', ['scc-top']],
+  ['8536', '低压开关、连接器与保护器件', 'Low-voltage switching & connection devices', ['chint-top']],
+  ['7308', '钢铁结构及部件', 'Iron and steel structures', ['honglu-top']],
+  ['7108', '未锻造或半制成黄金', 'Unwrought or semi-manufactured gold', ['zijin-top']],
+  ['8481', '阀门、龙头及类似装置', 'Valves, taps & similar devices', ['neway-top']],
+  ['6204', '女式非针织服装', 'Women’s woven apparel', ['jiaxin-top']],
+  ['4011', '新的充气橡胶轮胎', 'New pneumatic rubber tyres', ['linglong-top']],
+  ['6402', '橡胶或塑料面鞋靴', 'Footwear with rubber or plastic uppers', ['huali-top']],
+  ['6110', '针织套头衫和开衫', 'Knitted pullovers & cardigans', ['shenzhou-knit']],
+  ['5407', '合成纤维长丝机织物', 'Woven synthetic filament fabrics', ['hengli-top']],
+  ['8529', '显示、摄像及广播设备专用零件', 'Parts for displays, cameras & broadcast equipment', ['tpv-top']],
+  ['8479', '其他专用机械设备', 'Other machines with individual functions', ['topstar']],
+  ['8418', '冰箱、冷柜及制冷设备', 'Refrigerators, freezers & cooling equipment', ['haier-smart-home']],
+  ['7326', '其他钢铁制品', 'Other iron or steel articles', ['runsom']],
+  ['8711', '摩托车及带辅助动力的两轮车', 'Motorcycles & motor-assisted cycles', ['cfmoto-top']],
+  ['7210', '宽幅镀层钢板与钢卷', 'Wide clad, plated or coated flat steel', ['baosteel']],
+  ['8429', '推土机、平地机及其他自走式工程机械', 'Bulldozers, graders & other self-propelled earthmovers', ['xcmg-top']],
+  ['9506', '运动与健身器材', 'Sports & exercise equipment', ['shuhua-top']],
+  ['8543', '其他独立功能电气设备', 'Other electrical apparatus with individual functions', ['smoore-top']],
+  ['8501', '电动机及发电机', 'Electric motors & generators', ['wolong', 'jemlc', 'broad-ocean']],
+  ['8704', '货运机动车辆', 'Motor vehicles for goods transport', ['foton-top']],
+  ['8518', '麦克风、扬声器与耳机', 'Microphones, loudspeakers & headphones', ['goertek-top']],
+  ['8431', '工程及物料搬运机械零件', 'Parts for earthmoving & handling machines', ['xcmg-top']],
+  ['8537', '电气控制板、盘和柜', 'Electrical control boards & panels', ['pinggao', 'xjec', 'chuankai']],
+  ['9504', '电子游戏与游戏器材', 'Video games & gaming equipment', ['pxn-top']],
+  ['8421', '离心、过滤或净化设备', 'Centrifuges & filtration equipment', ['jingjin-top']],
+]
+
+export const exportTop50 = headings.map(([code, zh, en, suppliers = []], index) => ({
+  rank: index + 1, code, zh, en, suppliers,
+}))
+
+export const top50Report = 'https://andamanpartners.com/wp-content/uploads/2026/10/China-Navigator-Q4-2026.pdf#page=109'
+export const comtradeSource = 'https://comtrade.un.org/en/trade-statistics'

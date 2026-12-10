@@ -183,9 +183,9 @@ export const exportSuppliers: FactorySupplier[] = [
     id: 'baosteel', industry: 'materials', place: 'shanghai', name: B('宝山钢铁股份有限公司', 'Baoshan Iron & Steel Co., Ltd.'),
     address: B('上海市宝山区富锦路宝钢指挥中心', 'Baosteel Administrative Center, Fujin Road, Baoshan, Shanghai'), addressType: 'office',
     about: B('生产钢板、钢卷等钢材，官方目录列有公司本部销售部门。', 'Produces steel plate and coil. The official catalog lists the head-office sales department.'),
-    products: [B('钢板', 'Steel plate'), B('钢卷', 'Steel coil')],
+    products: [B('钢板', 'Steel plate'), B('钢卷', 'Steel coil'), B('镀锌钢板', 'Galvanized steel sheet')],
     categories: ['steel'], contact: { phone: '+86 21 26645372', type: 'sales' },
-    sources: ['https://tv.baosteel.com/web/plc/pic/pdf/slab.pdf#page=36', 'https://www.baosteel.com/'],
+    sources: ['https://tv.baosteel.com/web/plc/pic/pdf/slab.pdf#page=36', 'https://www.ibaosteel.com/ibaosteel/productinfo/catalog?iframe=true'],
   },
   {
     id: 'angang-steel', industry: 'materials', place: 'anshan', name: B('鞍钢股份有限公司', 'Angang Steel Company Limited'),

@@ -31,6 +31,9 @@ const centers: Record<Place, [number, number]> = {
   haian: [120.47, 32.54], anji: [119.68, 30.64], hangzhou: [120.16, 30.27],
   taizhou: [121.42, 28.66], huangshan: [118.34, 29.72], anshan: [122.99, 41.11],
   jiangyin: [120.28, 31.92],
+  ningde: [119.55, 26.67], shantou: [116.68, 23.36], shanghang: [116.42, 25.05],
+  zhaoyuan: [120.40, 37.36], jiaxing: [120.76, 30.75], xuzhou: [117.28, 34.21],
+  jinjiang: [118.55, 24.78], weifang: [119.16, 36.71], dezhou: [116.36, 37.44],
 }
 
 type Props = {

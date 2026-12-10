@@ -151,6 +151,19 @@
 .exportSummary td { white-space: nowrap; }
 .exportSources { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 .exportSources a { color: var(--forest); text-decoration: underline; text-underline-offset: 3px; }
+.rankJump { font-size: .78rem; color: var(--forest); padding: .3rem .4rem; text-decoration: underline; text-underline-offset: 3px; }
+.rankFilter { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; margin-top: .6rem; font-size: .85rem; color: var(--forest); }
+.exportSummary[id] { scroll-margin-top: 7.5rem; }
+.rankList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 1.2rem; margin-top: .8rem; }
+.rankList li { display: grid; grid-template-columns: 2ch minmax(0, 1fr) auto; align-items: center; gap: .55rem; padding: .46rem 0; border-bottom: 1px solid var(--line); font-size: .8rem; }
+.rankIndex, .rankPending, .rankName small { color: var(--muted); }
+.rankName small { margin-inline-start: .42rem; white-space: nowrap; }
+.rankList button { display: inline-flex; align-items: center; gap: .2rem; color: var(--forest); background: #edf1e7; padding: .28rem .45rem; border-radius: .28rem; font-size: .76rem; }
+.rankList button svg { width: .85rem; height: .85rem; }
+@media (max-width: 720px) {
+  .rankList { grid-template-columns: minmax(0, 1fr); }
+  .rankName small { display: block; margin-inline-start: 0; }
+}
 .footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1.25rem; border-top: 1px solid #cbd1c4; margin-top: 2rem; padding-top: .85rem; color: var(--muted); font-size: .76rem; line-height: 1.6; }
 .footer time { white-space: nowrap; }
 

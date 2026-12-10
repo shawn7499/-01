@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import SiteHeader from '@/components/SiteHeader'
 import { checkedOn, type DirectoryLanguage } from '@/lib/power-suppliers'
 import { exportLines, exportSources, exportYears } from '@/lib/china-export-reference'
+import { comtradeSource, exportTop50, top50Report } from '@/lib/china-export-top50'
 import { categories, factorySuppliers, filters, findFactorySuppliers, industries, places, type Industry, type Place, type ProductCategory } from '@/lib/factory-suppliers'
 import PowerSupplierIcon from './PowerSupplierIcon'
 import PowerSupplierMap, { supplierAddressUrl } from './PowerSupplierMap'
@@ -28,14 +29,18 @@ export default function PowerSupplierDirectory() {
   const [query, setQuery] = useState('')
   const [industry, setIndustry] = useState<Industry | 'all'>('all')
   const [category, setCategory] = useState<ProductCategory | 'all'>('all')
+  const [exportRank, setExportRank] = useState<number | null>(null)
   const [city, setCity] = useState<Place | 'all'>('all')
   const [expanded, setExpanded] = useState<string | null>(null)
   const [limit, setLimit] = useState(8)
   const mapHeading = useRef<HTMLHeadingElement>(null)
   const search = useRef<HTMLInputElement>(null)
+  const rankPanel = useRef<HTMLDetailsElement>(null)
   const zh = lang === 'zh'
   const tr = (cn: string, en: string) => zh ? cn : en
+  const heading = exportTop50.find(item => item.rank === exportRank)
   const matching = findFactorySuppliers(query, industry, category)
+    .filter(supplier => !heading || heading.suppliers.includes(supplier.id))
   const results = city === 'all' ? matching : matching.filter(supplier => supplier.place === city)
   const resultsLink = zh ? `查看 ${results.length} 家厂商` : `View ${results.length} ${results.length === 1 ? 'supplier' : 'suppliers'}`
   const cityCounts = new Map<Place, number>()
@@ -59,6 +64,7 @@ export default function PowerSupplierDirectory() {
     setQuery('')
     setIndustry('all')
     setCategory('all')
+    setExportRank(null)
     setCity('all')
     setLimit(8)
   }
@@ -72,6 +78,7 @@ export default function PowerSupplierDirectory() {
   function changeIndustry(value: Industry | 'all') {
     setIndustry(value)
     setCategory('all')
+    setExportRank(null)
     setCity('all')
     setLimit(8)
   }
@@ -80,6 +87,13 @@ export default function PowerSupplierDirectory() {
     setCategory(value)
     setCity('all')
     setLimit(8)
+  }
+
+  function showRank(rank: number) {
+    reset()
+    setExportRank(rank)
+    mapHeading.current?.focus({ preventScroll: true })
+    mapHeading.current?.scrollIntoView({ block: 'start' })
   }
 
   return (
@@ -135,6 +149,10 @@ export default function PowerSupplierDirectory() {
               <button key={key} type="button" aria-pressed={category === key} onClick={() => changeCategory(key)}>{categories[key][lang]}</button>
             ))}
           </div>}
+          {heading && <div className={styles.rankFilter}>
+            <span>{tr('出口榜', 'Export rank')} #{heading.rank} · {heading[lang]}{heading.code && ` · HS ${heading.code}`}</span>
+            <button className={styles.utility} type="button" onClick={reset}>{tr('取消品类筛选', 'Clear export filter')}</button>
+          </div>}
         </div>
 
         <div className={styles.atlas}>
@@ -150,6 +168,7 @@ export default function PowerSupplierDirectory() {
                 </select>
               </label>
               <a className={styles.jumpInline} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
+              <a className={styles.rankJump} href="#top-exports" onClick={() => { if (rankPanel.current) rankPanel.current.open = true }}>{tr('出口前 50', 'Top 50 exports')}</a>
             </div>
             <PowerSupplierMap lang={lang} city={city} counts={cityCounts} onSelect={id => { setCity(city === id ? 'all' : id); setLimit(8) }} />
             <a className={styles.jump} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
@@ -161,7 +180,7 @@ export default function PowerSupplierDirectory() {
                 <h2 id="listing-heading" tabIndex={-1}>{city === 'all' ? tr('厂商目录', 'Manufacturers') : places[city][lang]}</h2>
                 <p role="status" className={styles.resultCount}>{zh ? `找到 ${results.length} 家厂商` : `${results.length} found`}</p>
               </div>
-              {(query || city !== 'all' || industry !== 'all') && <button className={styles.utility} onClick={reset} type="button">{tr('清除筛选', 'Clear filters')}</button>}
+              {(query || city !== 'all' || industry !== 'all' || heading) && <button className={styles.utility} onClick={reset} type="button">{tr('清除筛选', 'Clear filters')}</button>}
             </div>
             {results.length === 0 && <div className={styles.empty}><PowerSupplierIcon name="search" /><strong>{tr('没有匹配的厂商', 'No matching suppliers')}</strong><p>{tr('试试更短的产品名或英文缩写。', 'Try a shorter product name or abbreviation.')}</p></div>}
             <div className={styles.records}>
@@ -213,6 +232,23 @@ export default function PowerSupplierDirectory() {
             {limit < results.length && <button type="button" className={styles.more} onClick={() => setLimit(n => n + 8)}>{tr('显示更多厂商', 'Show more manufacturers')} <span>{Math.min(limit, results.length)}/{results.length}</span></button>}
           </section>
         </div>
+        <details id="top-exports" ref={rankPanel} className={styles.exportSummary}>
+          <summary>{tr('2025 年中国出口前 50 · 按商品查看厂商', 'Top 50 China exports in 2025 · View suppliers by commodity')}</summary>
+          <p>{tr('沿用报告的 2025 年美元出口额排名；不同商品的实物单位不可直接比较。厂商按公开主营产品匹配，不表示其按该 HS 编码出口。未分类或待核项不分配厂商。', 'Ranks follow the report’s 2025 export values in USD. Physical units vary by commodity. Matches use published product lines and do not certify a supplier’s customs codes. Unspecified and unverified categories have no matches.')}</p>
+          <ol className={styles.rankList}>
+            {exportTop50.map(item => <li key={item.rank}>
+              <span className={styles.rankIndex}>{item.rank}</span>
+              <span className={styles.rankName}>{item[lang]}{item.code && <small>HS {item.code}</small>}</span>
+              {item.suppliers.length > 0
+                ? <button type="button" aria-label={`${item[lang]} · ${tr('查看厂商', 'View suppliers')}`} onClick={() => showRank(item.rank)}>{zh ? `${item.suppliers.length} 家` : String(item.suppliers.length)} <PowerSupplierIcon name="external" /></button>
+                : <span className={styles.rankPending}>{item.code === '9999' ? tr('不匹配', 'Not applicable') : tr('待核对', 'Pending')}</span>}
+            </li>)}
+          </ol>
+          <p className={styles.exportSources}>
+            <a href={top50Report} target="_blank" rel="noreferrer">{tr('2025 排名出处（报告第 109 页）', '2025 ranking source (report p. 109)')}</a>
+            <a href={comtradeSource} target="_blank" rel="noreferrer">UN Comtrade</a>
+          </p>
+        </details>
         <details className={styles.exportSummary}>
           <summary>{tr('为什么收录这些品类？查看近三年出口数据', 'Why these industries? View three years of export data')}</summary>
           <p>{tr('选取出口额较大的代表性商品，不是完整排名。不同品类按台、吨或件统计，以下统一按出口额比较。全国数据并不代表单个厂商的出口额或接单能力。', 'These are selected high-value export lines, not a complete ranking. Products have different units, so the comparison uses value. National totals do not establish a listed supplier’s exports or order capacity.')}</p>
