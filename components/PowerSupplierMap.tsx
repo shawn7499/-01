@@ -9,7 +9,7 @@ import type { DirectoryLanguage } from '@/lib/power-suppliers'
 import PowerSupplierIcon from './PowerSupplierIcon'
 import styles from './PowerSupplierDirectory.module.css'
 
-const streetStyle = 'https://tiles.openfreemap.org/styles/liberty'
+const streetStyle = 'https://tiles.openfreemap.org/styles/dark'
 const standardMap = 'https://bzdt.ch.mnr.gov.cn/browse.html?picId=4o28b0625501ad13015501ad2bfc2187'
 const countryBounds: LngLatBoundsLike = [[73, 17], [135, 54]]
 const cityZoom = 12
@@ -45,10 +45,63 @@ type Props = {
   onSelect: (city: Place) => void
 }
 
-function showArea(map: StreetMap, city: Props['city']) {
+type Point = [number, number]
+const boundsFor = (points: Point[]): LngLatBoundsLike => {
+  const lng = points.map(point => point[0])
+  const lat = points.map(point => point[1])
+  return [[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]]
+}
+
+function showArea(map: StreetMap, city: Props['city'], counts: Props['counts']) {
   const center = city === 'all' ? undefined : centers[city]
-  if (center) map.jumpTo({ center, zoom: cityZoom })
-  else map.fitBounds(countryBounds, { padding: 22, duration: 0 })
+  if (center) return map.jumpTo({ center, zoom: cityZoom })
+  const locations = Array.from(counts.keys(), id => centers[id]).filter((point): point is Point => !!point)
+  if (city === 'all' && locations.length === 1) return map.jumpTo({ center: locations[0], zoom: 8 })
+  const fitMatches = city === 'all' && locations.length > 1 && locations.length <= 20
+  const padding = fitMatches ? { top: 78, right: 86, bottom: 55, left: 52 } : 24
+  map.fitBounds(fitMatches ? boundsFor(locations) : countryBounds, { padding, maxZoom: 9, duration: 0 })
+}
+
+function tintStreets(map: StreetMap, lang: DirectoryLanguage) {
+  for (const layer of map.getStyle().layers) {
+    const id = layer.id
+    if (layer.type === 'background') map.setPaintProperty(id, 'background-color', '#162837')
+    if (layer.type === 'fill') {
+      const fill = id === 'water' ? '#091620' : id === 'building' ? '#334955' : id.startsWith('landuse_park') || id === 'landcover_wood' ? '#193637' : '#1c303e'
+      map.setPaintProperty(id, 'fill-color', fill)
+    }
+    if (layer.type === 'line') {
+      if (id.startsWith('boundary')) map.setPaintProperty(id, 'line-color', id === 'boundary_state' ? '#385264' : '#587786')
+      if (id.startsWith('highway')) {
+        map.setPaintProperty(id, 'line-color', id.includes('motorway') ? '#426074' : '#304453')
+        map.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 5, .12, 8, .36, 12, 1])
+      }
+      if (id === 'waterway') map.setPaintProperty(id, 'line-color', '#0b1d29')
+    }
+    if (layer.type === 'symbol' && layer.layout?.['text-field']) {
+      map.setPaintProperty(id, 'text-color', id.startsWith('place_country') ? '#91aab5' : '#8299a5')
+      map.setPaintProperty(id, 'text-halo-color', '#10212e')
+      if (id.startsWith('place_')) {
+        map.setLayoutProperty(id, 'text-field', ['coalesce', ['get', lang === 'zh' ? 'name:zh' : 'name:en'], ['get', 'name']])
+      }
+    }
+  }
+}
+
+// Group by screen distance so country-level markers separate as the map zooms in.
+function groupCities(map: StreetMap, counts: Props['counts']) {
+  const groups: { anchor: Place; position: Point; x: number; y: number; points: Point[]; total: number }[] = []
+  for (const [id, count] of Array.from(counts).sort((a, b) => b[1] - a[1])) {
+    const position = centers[id]
+    if (!position) continue
+    const { x, y } = map.project(position)
+    const nearby = groups.find(group => Math.hypot(group.x - x, group.y - y) < 51)
+    if (nearby) {
+      nearby.points.push(position)
+      nearby.total += count
+    } else groups.push({ anchor: id, position, x, y, points: [position], total: count })
+  }
+  return groups
 }
 
 export function supplierAddressUrl(address: string, city: Place) {
@@ -95,6 +148,7 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
         } : undefined,
       })
       map.current = instance
+      instance.once('style.load', () => { if (instance && !stopped) tintStreets(instance, lang) })
       instance.touchZoomRotate.disableRotation()
       instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
       instance.once('load', () => {
@@ -115,33 +169,54 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
   }, [attempt, lang])
 
   useEffect(() => {
-    if (status === 'ready' && map.current) showArea(map.current, city)
-  }, [city, status])
+    if (status !== 'ready' || !map.current) return
+    const instance = map.current
+    const fitResults = () => showArea(instance, city, counts)
+    fitResults()
+    instance.on('resize', fitResults)
+    return () => { instance.off('resize', fitResults) }
+  }, [city, status, counts])
 
   useEffect(() => {
     if (status !== 'ready' || !map.current || city === 'unlocated') return
     const instance = map.current
     let stopped = false
     const markers: Marker[] = []
+    let draw: (() => void) | undefined
     void import('maplibre-gl').then(({ Marker }) => {
       if (stopped) return
-      counts.forEach((count, id) => {
-        const center = centers[id]
-        if (!center) return
-        const label = zh ? `${places[id].zh}，${count} 家厂商` : `${places[id].en}, ${count} manufacturers`
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.className = styles.cityMarker
-        button.textContent = String(count)
-        button.title = label
-        button.setAttribute('aria-label', label)
-        button.setAttribute('aria-pressed', String(city === id))
-        button.addEventListener('click', () => select.current(id))
-        markers.push(new Marker({ element: button }).setLngLat(center).addTo(instance))
-      })
+      draw = () => {
+        markers.splice(0).forEach(marker => marker.remove())
+        for (const { anchor: id, total: count, points, position } of groupCities(instance, counts)) {
+          const group = points.length > 1
+          const label = group
+            ? (zh ? `${points.length} 个城市 · ${count} 家厂商，点击放大` : `${count} manufacturers in ${points.length} cities. Zoom in`)
+            : (zh ? `${places[id].zh}，${count} 家厂商` : `${places[id].en}, ${count} manufacturers`)
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.className = styles.cityMarker
+          button.dataset.size = count >= 100 ? 'large' : count >= 10 ? 'medium' : 'small'
+          button.textContent = String(count)
+          button.title = label
+          button.setAttribute('aria-label', label)
+          if (group) button.dataset.cluster = 'true'
+          else {
+            button.setAttribute('aria-pressed', String(city === id))
+            if (counts.size <= 9 || city === id) button.dataset.city = places[id][lang]
+          }
+          button.addEventListener('click', () => {
+            if (group) instance.fitBounds(boundsFor(points), { padding: 70, maxZoom: 12, duration: 550 })
+            else select.current(id)
+          })
+          markers.push(new Marker({ element: button }).setLngLat(position).addTo(instance))
+        }
+      }
+      draw()
+      instance.on('zoomend', draw)
     })
     return () => {
       stopped = true
+      if (draw) instance.off('zoomend', draw)
       markers.forEach(marker => marker.remove())
     }
   }, [counts, city, status, zh])
@@ -149,12 +224,14 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
   return (
     <>
       <div className={styles.mapToolbar}>
-        <button type="button" aria-label={resetLabel} title={resetLabel} disabled={status !== 'ready'} onClick={() => { if (map.current) showArea(map.current, city) }}>
+        <button type="button" aria-label={resetLabel} title={resetLabel} disabled={status !== 'ready'} onClick={() => { if (map.current) showArea(map.current, city, counts) }}>
           <PowerSupplierIcon name="reset" /><span className={styles.mapResetText}>{resetLabel}</span>
         </button>
       </div>
       <div className={styles.mapCanvas}>
         <div ref={host} className={styles.mapLayer} aria-label={tr('可交互街道地图', 'Interactive street map')} />
+        {status === 'ready' && (city === 'unlocated' || !Array.from(counts.keys()).some(id => centers[id])) &&
+          <p className={styles.mapNotice}>{counts.size ? tr('城市尚未核实，请在下方查看目录。', 'Location unconfirmed. See the directory below.') : tr('没有匹配的厂商', 'No matching suppliers')}</p>}
         {status === 'loading' && <p className={styles.mapNotice} role="status">{tr('正在加载街道地图…', 'Loading street map…')}</p>}
         {status === 'failed' && (
           <div className={styles.mapFallback}>
@@ -167,7 +244,7 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
         )}
       </div>
       <div className={styles.mapCaption}>
-        <span className={styles.mapKey}>{tr('标记按城市汇总，含厂址待核的记录；城市待核的厂商只在目录中显示。', 'Markers group records by city and may include unconfirmed plant addresses. Records with unconfirmed cities are listed only in the directory.')}</span>
+        <span className={styles.mapKey}>{tr('数字为附近城市厂商总数，放大可展开。标记不代表厂址，城市待核的厂商仅在目录中显示。', 'Zoom to separate city totals. Markers are not factory addresses. Unlocated suppliers appear only in the directory.')}</span>
         <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{tr('反馈街道地图数据', 'Report a street map issue')} ↗</a>
       </div>
     </>

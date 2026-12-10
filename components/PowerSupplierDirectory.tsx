@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import SiteHeader from '@/components/SiteHeader'
-import { checkedOn, type DirectoryLanguage } from '@/lib/power-suppliers'
+import type { DirectoryLanguage } from '@/lib/power-suppliers'
 import { exportLines, exportSources, exportYears } from '@/lib/china-export-reference'
 import { comtradeSource, exportTop50, top50Report } from '@/lib/china-export-top50'
 import { categories, factorySuppliers, filters, findFactorySuppliers, industries, places, type Industry, type Place, type ProductCategory } from '@/lib/factory-suppliers'
@@ -11,6 +11,8 @@ import PowerSupplierMap, { supplierAddressUrl } from './PowerSupplierMap'
 import styles from './PowerSupplierDirectory.module.css'
 
 const allCities = new Set(factorySuppliers.map(supplier => supplier.place).filter(place => place !== 'unlocated')).size
+const hairCount = factorySuppliers.filter(supplier => supplier.industry === 'hair').length
+const checkedOn = '2026-12-11'
 const pageSize = 8
 type ContactFilter = 'all' | 'listed'
 const industryOptions = Object.keys(industries) as Industry[]
@@ -18,7 +20,7 @@ const addressLabels = {
   office: { zh: '总部 / 办公地址', en: 'Head office / business address' },
   base: { zh: '生产基地', en: 'Manufacturing site' },
   public: { zh: '公开联络地址', en: 'Published contact address' },
-  region: { zh: '公示所属城市（厂址待核）', en: 'Published city (plant address unconfirmed)' },
+  region: { zh: '公开区域（厂址待核）', en: 'Published area (plant address unconfirmed)' },
   name: { zh: '名称所示城市（厂址待核）', en: 'City indicated by name (plant address unconfirmed)' },
   unknown: { zh: '所在地', en: 'Location' },
 }
@@ -61,6 +63,8 @@ export default function PowerSupplierDirectory() {
   const resultsLink = zh ? `查看 ${results.length} 家厂商` : `View ${results.length} ${results.length === 1 ? 'supplier' : 'suppliers'}`
 
   useEffect(() => {
+    const selected = new URLSearchParams(window.location.search).get('industry')
+    if (selected && Object.hasOwn(industries, selected)) setIndustry(selected as Industry)
     try {
       const saved = localStorage.getItem('wick-language')
       if (saved === 'zh' || saved === 'en') setLang(saved)
@@ -68,6 +72,16 @@ export default function PowerSupplierDirectory() {
     } catch { /* Directory remains usable without browser storage. */ }
   }, [])
   useEffect(() => { document.documentElement.lang = zh ? 'zh-CN' : 'en' }, [zh])
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, select, textarea'))) return
+      event.preventDefault()
+      search.current?.focus()
+    }
+    window.addEventListener('keydown', focusSearch)
+    return () => window.removeEventListener('keydown', focusSearch)
+  }, [])
 
   function changeLanguage(next: DirectoryLanguage) {
     setLang(next)
@@ -76,12 +90,8 @@ export default function PowerSupplierDirectory() {
 
   function reset() {
     setQuery('')
-    setIndustry('all')
-    setCategory('all')
-    setExportRank(null)
-    setCity('all')
+    changeIndustry('all')
     setContactFilter('all')
-    setPage(1)
   }
 
   function changeQuery(value: string) {
@@ -91,6 +101,10 @@ export default function PowerSupplierDirectory() {
   }
 
   function changeIndustry(value: Industry | 'all') {
+    const url = new URL(window.location.href)
+    if (value === 'all') url.searchParams.delete('industry')
+    else url.searchParams.set('industry', value)
+    window.history.replaceState(window.history.state, '', url)
     setIndustry(value)
     setCategory('all')
     setExportRank(null)
@@ -128,22 +142,26 @@ export default function PowerSupplierDirectory() {
       <SiteHeader lang={lang} onLanguageChange={changeLanguage} active="power-suppliers" />
       <main className={styles.container}>
         <header className={styles.hero}>
-          <svg className={styles.heroArt} aria-hidden="true" viewBox="0 0 625 210" fill="none" preserveAspectRatio="xMaxYMid slice">
+          <svg className={styles.heroArt} aria-hidden="true" viewBox="0 0 780 160" fill="none" preserveAspectRatio="none">
             <defs>
-              <pattern id="atlas-drafting-grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0v26" /></pattern>
+              <linearGradient id="atlas-thread" x1="0" x2="1">
+                <stop stopColor="#277e91" stopOpacity="0" /><stop offset=".32" stopColor="#60dacc" />
+                <stop offset=".68" stopColor="#6bb2d8" /><stop offset="1" stopColor="#436c8a" stopOpacity="0" />
+              </linearGradient>
             </defs>
-            <rect width="625" height="210" fill="url(#atlas-drafting-grid)" stroke="none" />
-            <path d="M144 206C240 200 222 128 318 119S407 30 517 43s115-27 126-58M196 217c90-10 78-74 136-80S419 49 517 59s99-13 133-52M241 222c79-20 77-64 110-67 62-5 76-91 166-80 69 9 93-5 133-30M290 228c66-31 60-53 81-56 67-8 83-88 144-80 74 9 97-5 135-26" />
-            <circle cx="318" cy="119" r="4" /><circle cx="517" cy="43" r="4" />
-            <path d="M458 21h12m-6-6v12M154 170h12m-6-6v12" />
+            <g stroke="url(#atlas-thread)" strokeWidth=".75">
+              {Array.from({ length: 32 }, (_, i) =>
+                <path key={i} d={`M0 ${95 + i} C150 ${205 - i * 4},210 ${-48 + i * 5},350 ${57 + i * 2} S520 ${-25 + i * 3},662 ${48 + i * 2} Q720 ${87 + i},780 ${61 + i * 2}`} />)}
+            </g>
+            <path className={styles.trace} d="M0 95C150 205 210 -48 350 57S520 -25 662 48Q720 87 780 61" />
           </svg>
           <div>
-            <p className={styles.kicker}><span aria-hidden="true" />{tr('供应链目录 / 中国', 'Sourcing directory / China')}</p>
+            <p className={styles.kicker}><span aria-hidden="true" />{tr('供应链目录', 'Sourcing directory')}<i aria-hidden="true" />CN</p>
             <h1>{tr('中国制造厂商地图', 'China Manufacturing Map')}</h1>
             <p className={styles.lead}>{tr('按行业、产品和城市查找制造商、零部件供应商和代工合作伙伴。', 'Find manufacturers, component suppliers, and contract manufacturing partners by industry, product, or city.')}</p>
           </div>
           <div className={styles.metrics}>
-            <div><strong>{factorySuppliers.length}</strong><span>{tr('收录厂商', 'Manufacturers')}</span></div>
+            <div><strong>{factorySuppliers.length.toLocaleString('en-US')}</strong><span>{tr('收录厂商', 'Manufacturers')}</span></div>
             <div><strong>{allCities}</strong><span>{tr('已覆盖城市', 'Cities')}</span></div>
           </div>
         </header>
@@ -152,37 +170,48 @@ export default function PowerSupplierDirectory() {
           <label htmlFor="supplier-search" className="sr-only">{tr('搜索厂商、产品或地址', 'Search company, product, or address')}</label>
           <div className={styles.searchField}>
             <PowerSupplierIcon name="search" />
-            <input ref={search} id="supplier-search" type="search" value={query} maxLength={160} autoComplete="off"
+            <input ref={search} id="supplier-search" type="search" value={query} maxLength={160} autoComplete="off" aria-keyshortcuts="/"
               placeholder={tr('搜索厂商、产品或地址', 'Search company, product, or address')}
               onChange={event => changeQuery(event.target.value)} />
-            {query && <button type="button" aria-label={tr('清空搜索', 'Clear search')} onClick={() => { changeQuery(''); search.current?.focus() }}><PowerSupplierIcon name="close" /></button>}
+            {query ? <button type="button" aria-label={tr('清空搜索', 'Clear search')} onClick={() => { changeQuery(''); search.current?.focus() }}><PowerSupplierIcon name="close" /></button> : <kbd aria-hidden="true">/</kbd>}
           </div>
-          <div className={`${styles.filters} ${styles.industryFilters}`} role="group" aria-label={tr('行业分类', 'Industries')}>
-            <button type="button" aria-pressed={industry === 'all'} onClick={() => changeIndustry('all')}>{tr('全部行业', 'All industries')}</button>
-            {industryOptions.map(key => (
-              <button key={key} type="button" aria-pressed={industry === key} onClick={() => changeIndustry(key)}>{industries[key][lang]}</button>
-            ))}
-          </div>
-          <label className={`${styles.selectLabel} ${styles.industrySelect}`}>
-            <span>{tr('按行业筛选', 'Filter by industry')}</span>
+          <label className={styles.selectLabel}>
+            <PowerSupplierIcon name="catalog" />
+            <span className="sr-only">{tr('按行业筛选', 'Filter by industry')}</span>
             <select value={industry} onChange={event => changeIndustry(event.target.value as Industry | 'all')}>
               <option value="all">{tr('全部行业', 'All industries')}</option>
               {industryOptions.map(key => <option key={key} value={key}>{industries[key][lang]}</option>)}
             </select>
           </label>
-          {industry !== 'all' && <div key={industry} className={`${styles.filters} ${styles.subFilters}`} role="group" aria-label={tr('产品与服务类别', 'Product and service categories')}>
+          <label className={styles.selectLabel}>
+            <PowerSupplierIcon name="pin" />
+            <span className="sr-only">{tr('选择城市', 'Select a city')}</span>
+            <select value={city} onChange={event => changeCity(event.target.value as Place | 'all')}>
+              <option value="all">{tr('全部城市', 'All cities')}</option>
+              {Array.from(cityCounts.keys()).filter(id => id !== 'unlocated').sort((a, b) => places[a][lang].localeCompare(places[b][lang], lang)).map(id =>
+                <option key={id} value={id}>{places[id][lang]}{lang === 'en' && (id === 'taizhou' || id === 'taizhouJS') ? ' · ' + places[id].region : ''} ({cityCounts.get(id)})</option>)}
+              {cityCounts.has('unlocated') && <option value="unlocated">{places.unlocated[lang]} ({cityCounts.get('unlocated')})</option>}
+            </select>
+          </label>
+          <label className={styles.contactToggle}>
+            <input type="checkbox" checked={contactFilter === 'listed'} onChange={event => {
+              setContactFilter(event.target.checked ? 'listed' : 'all')
+              changeCity('all')
+            }} aria-label={tr('仅显示有公开联络方式的厂商', 'Only show suppliers with public contact details')} />
+            {tr('有联系方式', 'With contacts')}
+          </label>
+          <button className={styles.hairShortcut} type="button" aria-pressed={industry === 'hair'} onClick={() => {
+            changeQuery('')
+            changeIndustry(industry === 'hair' ? 'all' : 'hair')
+          }}>
+            <PowerSupplierIcon name="hair" />{tr('假发工厂', 'Wig factories')}<span>{hairCount}</span>
+          </button>
+          {industry !== 'all' && <div key={industry} className={styles.filters} role="group" aria-label={tr('产品与服务类别', 'Product and service categories')}>
             <button type="button" aria-pressed={category === 'all'} onClick={() => changeCategory('all')}>{tr('全部产品', 'All products')}</button>
             {filters[industry].map(key => (
               <button key={key} type="button" aria-pressed={category === key} onClick={() => changeCategory(key)}>{categories[key][lang]}</button>
             ))}
           </div>}
-          <div className={styles.directoryScope}>
-            <label><input type="checkbox" checked={contactFilter === 'listed'} onChange={event => {
-              setContactFilter(event.target.checked ? 'listed' : 'all')
-              changeCity('all')
-            }} />{tr('仅显示有公开联络方式的厂商', 'Only show suppliers with public contact details')}</label>
-            <span>{tr('公示名录含不同规模的厂商，不代表出口额排名。', 'Public rosters include manufacturers of all sizes; entries are not ranked by exports.')}</span>
-          </div>
           {heading && <div className={styles.rankFilter}>
             <span>{tr('出口榜', 'Export rank')} #{heading.rank} · {heading[lang]}{heading.code && ` · HS ${heading.code}`}</span>
             <button className={styles.utility} type="button" onClick={reset}>{tr('取消品类筛选', 'Clear export filter')}</button>
@@ -192,16 +221,7 @@ export default function PowerSupplierDirectory() {
         <div className={styles.atlas}>
           <section className={styles.map} aria-labelledby="map-heading">
             <div className={styles.mapHeading}>
-              <h2 id="map-heading" ref={mapHeading} tabIndex={-1}><PowerSupplierIcon name="pin" />{tr('厂商分布', 'Supplier map')}</h2>
-              <label className={styles.selectLabel}>
-                <span className="sr-only">{tr('选择城市', 'Select a city')}</span>
-                <select value={city} onChange={event => changeCity(event.target.value as Place | 'all')}>
-                  <option value="all">{tr('全部城市', 'All cities')}</option>
-                  {Array.from(cityCounts.keys()).filter(id => id !== 'unlocated').sort((a, b) => places[a][lang].localeCompare(places[b][lang], lang)).map(id =>
-                    <option key={id} value={id}>{places[id][lang]}{lang === 'en' && (id === 'taizhou' || id === 'taizhouJS') ? ' · ' + places[id].region : ''} ({cityCounts.get(id)})</option>)}
-                  {cityCounts.has('unlocated') && <option value="unlocated">{places.unlocated[lang]} ({cityCounts.get('unlocated')})</option>}
-                </select>
-              </label>
+              <h2 id="map-heading" ref={mapHeading} tabIndex={-1}><PowerSupplierIcon name="focus" />{tr('厂商分布', 'Supplier map')}</h2>
               <a className={styles.jumpInline} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
               <a className={styles.rankJump} href="#top-exports" onClick={() => { if (rankPanel.current) rankPanel.current.open = true }}>{tr('出口前 50', 'Top 50 exports')}</a>
             </div>
@@ -254,7 +274,9 @@ export default function PowerSupplierDirectory() {
                     </dl>
                     <div className={styles.actions}>
                       <a className={styles.addressAction} href={supplierAddressUrl(approximate ? supplier.name.zh : supplier.address.zh, supplier.place)} target="_blank" rel="noreferrer" title={tr('在高德地图中搜索', 'Search on Amap')}>{approximate ? tr('地图搜索厂商', 'Search on map') : tr('查详细地址', 'Look up address')} <PowerSupplierIcon name="external" /></a>
-                      <a href={supplier.sources[0]} target="_blank" rel="noreferrer">{supplier.publicRoster ? tr('查看原始公示', 'View public listing') : tr('联系与出处', 'Contact & source')} <PowerSupplierIcon name="external" /></a>
+                      {supplier.sourceUnavailable
+                        ? <span className={styles.unavailable}>{new URL(supplier.sources[0]).hostname} · {tr('来源暂不可访问', 'Source unavailable')}</span>
+                        : <a href={supplier.sources[0]} target="_blank" rel="noreferrer">{supplier.publicRoster ? tr('查看原始公示', 'View public listing') : tr('查看资料来源', 'View source')} <PowerSupplierIcon name="external" /></a>}
                       {supplier.sources.length > 1 && <button type="button" aria-expanded={isOpen} aria-controls={`sources-${supplier.id}`} onClick={() => setExpanded(isOpen ? null : supplier.id)}>{tr('更多出处', 'More sources')} <PowerSupplierIcon name="chevron" /></button>}
                     </div>
                     {supplier.sources.length > 1 && <ul id={`sources-${supplier.id}`} hidden={!isOpen} className={styles.sources}>
@@ -299,7 +321,7 @@ export default function PowerSupplierDirectory() {
           <p className={styles.exportSources}>{exportSources.map(source => <a key={source.href} href={source.href} target="_blank" rel="noreferrer">{source[lang]}</a>)}</p>
         </details>
         <footer className={styles.footer}>
-          <p>{tr('目录按公开资料整理，并非全国全量。公开地址可能是总部或业务联络点；采购或到访前，请向厂商核实产地和代工能力。', 'This directory is based on public sources and is not exhaustive. Listed locations may be offices. Confirm production sites and contract manufacturing capabilities before purchasing or visiting.')}</p>
+          <p>{tr('目录依据公开资料整理，不是全国全量名录或出口额排名。地址可能是总部或业务联络点，采购或到访前请核实厂址和接单能力。', 'This public directory is neither a census nor an export ranking. Listed locations may be offices. Confirm production sites and availability before purchasing or visiting.')}</p>
           <p>{tr('资料查阅日期', 'Sources reviewed')} · <time dateTime={checkedOn}>{checkedOn}</time></p>
         </footer>
       </main>

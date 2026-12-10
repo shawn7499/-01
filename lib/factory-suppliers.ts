@@ -3,6 +3,7 @@ import { exportSuppliers } from './export-suppliers'
 import { topExportSuppliers } from './top-export-suppliers'
 import { publicRosterSuppliers } from './public-roster-suppliers'
 import { sourcingPlaces } from './sourcing-places'
+import { hairSuppliers } from './hair-suppliers'
 
 const B = (zh: string, en: string) => ({ zh, en })
 
@@ -46,6 +47,7 @@ export const places = {
 export type Place = keyof typeof places
 
 export const industries = {
+  hair: B('假发与发制品', 'Wigs & hair products'),
   power: B('电力设备', 'Power equipment'),
   motors: B('电机与驱动', 'Motors & drives'),
   drones: B('无人机与配件', 'Drones & components'),
@@ -66,6 +68,14 @@ export type Industry = keyof typeof industries
 
 const categories = {
   ...equipment,
+  fullWigs: B('整顶假发', 'Full wigs'),
+  humanHair: B('真人发', 'Human hair'),
+  syntheticHair: B('化纤发', 'Synthetic hair'),
+  hairWefts: B('发帘与发条', 'Wefts & bundles'),
+  extensions: B('接发', 'Hair extensions'),
+  hairpieces: B('发片与发块', 'Toppers & hairpieces'),
+  trainingHeads: B('教习头', 'Training heads'),
+  hairProcessing: B('发制品加工', 'Hair processing'),
   industrialMotor: B('工业电机', 'Industrial motors'),
   applianceMotor: B('家电与暖通电机', 'Appliance & HVAC motors'),
   servoMotor: B('伺服与步进', 'Servo & stepper motors'),
@@ -138,6 +148,7 @@ const categories = {
 }
 export type ProductCategory = keyof typeof categories
 export const filters: Record<Industry, readonly ProductCategory[]> = {
+  hair: ['fullWigs', 'humanHair', 'syntheticHair', 'hairWefts', 'extensions', 'hairpieces', 'trainingHeads', 'hairProcessing'],
   power: [...Object.keys(equipment) as (keyof typeof equipment)[], 'batteryCells', 'newEnergy', 'generalPower'],
   motors: ['industrialMotor', 'applianceMotor', 'servoMotor', 'droneMotor'],
   drones: ['droneAircraft', 'droneMotor', 'dronePropulsion', 'droneControl', 'droneBattery', 'droneImaging', 'droneFrame'],
@@ -161,6 +172,7 @@ export type FactorySupplier = SupplierRecord<ProductCategory, Place> & {
   also?: Industry[]
   keywords?: string[]
   publicRoster?: 'fair' | 'cosmetics'
+  sourceUnavailable?: boolean
 }
 
 const moreSuppliers: FactorySupplier[] = [
@@ -315,6 +327,7 @@ const detailedSuppliers: FactorySupplier[] = [
   ...moreSuppliers,
   ...exportSuppliers,
   ...topExportSuppliers,
+  ...hairSuppliers,
 ]
 
 const companyKey = (name: string) => name.normalize('NFKC').replace(/\s/g, '')
@@ -333,6 +346,7 @@ const searchIndex = new Map(factorySuppliers.map(supplier => {
   const searchText = [
     supplier.id, ...Object.values(supplier.name), ...Object.values(supplier.address), ...Object.values(supplier.about),
     place.zh, place.en, place.province, place.region,
+    ...(supplier.industry === 'hair' ? [place.zh + '假发厂', place.zh + '假发工厂', place.zh + '发制品'] : []),
     ...supplier.products.flatMap(product => Object.values(product)),
     ...supplier.categories.flatMap(category => Object.values(categories[category])),
     ...(supplier.categories.includes('packaging') || supplier.categories.includes('pipe') ? ['塑料制品', 'Plastic articles'] : []),
