@@ -7,6 +7,7 @@ import { exportLines, exportSources, exportYears } from '@/lib/china-export-refe
 import { comtradeSource, exportTop50, top50Report } from '@/lib/china-export-top50'
 import { categories, factorySuppliers, filters, findFactorySuppliers, industries, places, type Industry, type Place, type ProductCategory } from '@/lib/factory-suppliers'
 import { exportDestinations, supplierSites, type SupplierMapSelection } from '@/lib/supplier-map-evidence'
+import { hasStreetAddress } from '@/lib/supplier-street-addresses'
 import PowerSupplierIcon from './PowerSupplierIcon'
 import PowerSupplierMap, { supplierAddressUrl } from './PowerSupplierMap'
 import styles from './PowerSupplierDirectory.module.css'
@@ -15,10 +16,15 @@ const allCities = new Set(factorySuppliers.map(supplier => supplier.place).filte
 const hairCount = factorySuppliers.filter(supplier => supplier.industry === 'hair').length
 const checkedOn = '2026-12-11'
 const pageSize = 8
-const streetCount = factorySuppliers.filter(supplier => !supplier.addressPrecision || supplierSites[supplier.id]).length
+const streetIds = new Set(factorySuppliers.filter(supplier => {
+  const site = supplierSites[supplier.id]
+  return !!supplier.streetAddress || (!!site && hasStreetAddress(site.address.zh))
+    || (!supplier.addressPrecision && hasStreetAddress(supplier.address.zh))
+}).map(supplier => supplier.id))
+const siteCount = Object.keys(supplierSites).length
 const exportCount = Object.keys(exportDestinations).length
 type ContactFilter = 'all' | 'listed'
-type EvidenceFilter = 'all' | 'address' | 'exports'
+type EvidenceFilter = 'all' | 'address' | 'sites' | 'exports'
 const industryOptions = Object.keys(industries) as Industry[]
 const addressLabels = {
   office: { zh: '总部 / 办公地址', en: 'Head office / business address' },
@@ -58,7 +64,8 @@ export default function PowerSupplierDirectory() {
   const { matching, cityCounts } = useMemo(() => {
     const matching = findFactorySuppliers(query, industry, category).filter(supplier =>
       (!heading || heading.suppliers.includes(supplier.id)) &&
-      (evidenceFilter !== 'address' || !supplier.addressPrecision || !!supplierSites[supplier.id]) &&
+      (evidenceFilter !== 'address' || streetIds.has(supplier.id)) &&
+      (evidenceFilter !== 'sites' || !!supplierSites[supplier.id]) &&
       (evidenceFilter !== 'exports' || !!exportDestinations[supplier.id]) &&
       (contactFilter === 'all' || !!(supplier.contact.phone || supplier.contact.email || supplier.contact.url)))
     const cityCounts = new Map<Place, number>()
@@ -66,6 +73,10 @@ export default function PowerSupplierDirectory() {
     return { matching, cityCounts }
   }, [query, industry, category, heading, contactFilter, evidenceFilter])
   const results = useMemo(() => city === 'all' ? matching : matching.filter(supplier => supplier.place === city), [matching, city])
+  const pins = useMemo(() => results.flatMap(supplier => {
+    const site = supplierSites[supplier.id]
+    return site ? [{ name: supplier.name, place: supplier.place, site }] : []
+  }), [results])
   const pageCount = Math.ceil(results.length / pageSize)
   const start = (page - 1) * pageSize
   const resultsLink = zh ? `查看 ${results.length} 家厂商` : `View ${results.length} ${results.length === 1 ? 'supplier' : 'suppliers'}`
@@ -223,7 +234,11 @@ export default function PowerSupplierDirectory() {
             <button type="button" aria-pressed={evidenceFilter === 'address'} onClick={() => {
               setEvidenceFilter(evidenceFilter === 'address' ? 'all' : 'address')
               changeCity('all')
-            }}>{tr('有详细地址', 'Detailed address')} · {streetCount}</button>
+            }}>{tr('街道／门牌地址', 'Street address')} · {streetIds.size}</button>
+            <button type="button" aria-pressed={evidenceFilter === 'sites'} onClick={() => {
+              setEvidenceFilter(evidenceFilter === 'sites' ? 'all' : 'sites')
+              changeCity('all')
+            }}>{tr('可在地图定位', 'Mappable sites')} · {siteCount}</button>
             <button type="button" aria-pressed={evidenceFilter === 'exports'} onClick={() => {
               setEvidenceFilter(evidenceFilter === 'exports' ? 'all' : 'exports')
               changeCity('all')
@@ -248,8 +263,8 @@ export default function PowerSupplierDirectory() {
               <a className={styles.jumpInline} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
               <a className={styles.rankJump} href="#top-exports" onClick={() => { if (rankPanel.current) rankPanel.current.open = true }}>{tr('出口前 50', 'Top 50 exports')}</a>
             </div>
-            <PowerSupplierMap lang={lang} city={city} counts={cityCounts} selection={mapSelection}
-              onClear={() => setMapSelection(null)} onSelect={id => changeCity(city === id ? 'all' : id)} />
+            <PowerSupplierMap lang={lang} city={city} counts={cityCounts} selection={mapSelection} pins={pins}
+              onLocate={setMapSelection} onClear={() => setMapSelection(null)} onSelect={id => changeCity(city === id ? 'all' : id)} />
             <a className={styles.jump} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
           </section>
 
@@ -268,6 +283,8 @@ export default function PowerSupplierDirectory() {
                 const isOpen = expanded === supplier.id
                 const approximate = !!supplier.addressPrecision
                 const site = supplierSites[supplier.id]
+                const streetAddress = supplier.streetAddress
+                const lookupAddress = streetAddress?.address.zh ?? site?.address.zh ?? (approximate ? supplier.name.zh : supplier.address.zh)
                 const destination = exportDestinations[supplier.id]
                 const { phone, email, url, type } = supplier.contact
                 return (
@@ -290,10 +307,22 @@ export default function PowerSupplierDirectory() {
                     </ul>
                     <dl className={styles.details}>
                       <div>
-                        <dt><PowerSupplierIcon name="pin" />{site ? tr('已公开点位', 'Published location') : addressLabels[supplier.addressType][lang]}</dt>
-                        <dd>{(site?.address ?? supplier.address)[lang]}{site && <a href={site.source} target="_blank" rel="noreferrer">{tr('点位出处', 'Location source')} ↗</a>}</dd>
+                        <dt><PowerSupplierIcon name="pin" />{site
+                          ? (hasStreetAddress(site.address.zh) ? tr('街道级点位', 'Street-level location') : tr('园区／村级点位', 'Park / village location'))
+                          : streetAddress?.registration ? tr('企业登记地址（非厂址核验）', 'Registered address (not a verified plant)')
+                          : streetAddress?.role === 'public' ? tr('企业公示地址（厂址待核）', 'Published company address (plant unconfirmed)')
+                          : addressLabels[streetAddress?.role ?? supplier.addressType][lang]}</dt>
+                        <dd>{(site?.address ?? streetAddress?.address ?? supplier.address)[lang]}
+                          {!zh && streetAddress && <small lang="zh-CN" className={styles.addressFinePrint}>{streetAddress.address.zh}</small>}
+                          {!site && streetAddress?.registration && <small className={styles.addressFinePrint}>
+                            {tr('LEI 登记记录更新于', 'LEI record last updated')} {streetAddress.registration.updated}
+                            {streetAddress.registration.status === 'lapsed' && tr(' · 未续期，到访前请确认', ' · Not renewed; confirm before visiting')}
+                          </small>}
+                          {site && <a href={site.source} target="_blank" rel="noreferrer">{tr('点位出处', 'Location source')} ↗</a>}
+                          {!site && streetAddress && <a href={streetAddress.source} target="_blank" rel="noreferrer">{tr('街道地址出处', 'Street address source')} ↗</a>}
+                        </dd>
                       </div>
-                      {site && !approximate && site.address.zh !== supplier.address.zh && <div>
+                      {site && !streetAddress && !approximate && site.address.zh !== supplier.address.zh && <div>
                         <dt>{addressLabels[supplier.addressType][lang]}</dt><dd>{supplier.address[lang]}</dd>
                       </div>}
                       <div><dt><PowerSupplierIcon name="contact" />{contactLabels[type][lang]}</dt><dd>
@@ -315,7 +344,8 @@ export default function PowerSupplierDirectory() {
                       {site && <button type="button" className={styles.addressAction} onClick={() => inspectMap({ name: supplier.name, site, place: supplier.place })}>
                         {tr('地图定位', 'Locate on map')} <PowerSupplierIcon name="pin" />
                       </button>}
-                      <a className={styles.addressAction} href={supplierAddressUrl(site?.address.zh ?? (approximate ? supplier.name.zh : supplier.address.zh), supplier.place)} target="_blank" rel="noreferrer" title={tr('在高德地图中搜索', 'Search on Amap')}>{approximate && !site ? tr('地图搜索厂商', 'Search on map') : tr('查街道地址', 'Look up street address')} <PowerSupplierIcon name="external" /></a>
+                      <a className={styles.addressAction} href={supplierAddressUrl(lookupAddress, supplier.place)} target="_blank" rel="noreferrer"
+                        title={tr('在高德地图中搜索', 'Search on Amap')}>{streetIds.has(supplier.id) ? tr('在高德查此地址', 'Open address in Amap') : tr('在高德地图搜索', 'Search in Amap')} <PowerSupplierIcon name="external" /></a>
                       {supplier.sourceUnavailable
                         ? <span className={styles.unavailable}>{new URL(supplier.sources[0]).hostname} · {tr('来源暂不可访问', 'Source unavailable')}</span>
                         : <a href={supplier.sources[0]} target="_blank" rel="noreferrer">{supplier.publicRoster ? tr('查看原始公示', 'View public listing') : tr('查看资料来源', 'View source')} <PowerSupplierIcon name="external" /></a>}
@@ -365,6 +395,7 @@ export default function PowerSupplierDirectory() {
         <footer className={styles.footer}>
           <p>{tr('目录依据公开资料整理，不是全国全量名录或出口额排名。地址可能是总部或业务联络点，采购或到访前请核实厂址和接单能力。', 'This public directory is neither a census nor an export ranking. Listed locations may be offices. Confirm production sites and availability before purchasing or visiting.')}</p>
           <p>{tr('资料查阅日期', 'Sources reviewed')} · <time dateTime={checkedOn}>{checkedOn}</time></p>
+          <p>{tr('街道地址包含企业公开登记地址，不代表生产厂址。仅公示厂区或项目坐标的记录可在站内单独定位。', 'Street results include published registration addresses, not necessarily plants. Only records with published site coordinates can be pinned.')}</p>
           <p>{tr('未标注出口国的企业没有可核对的同口径排名。连线仅表示出口目的国，不是物流路线。', 'No country is shown where comparable export rankings are unavailable. Links indicate destination countries, not shipping routes.')}</p>
         </footer>
       </main>

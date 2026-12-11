@@ -60,6 +60,24 @@ export const supplierSites: Readonly<Partial<Record<string, SupplierSite>>> = {
     description: { zh: '2025 年新建项目环评点位，投产状态待核', en: 'New facility location from a 2025 filing. Operating status unconfirmed.' },
     source: 'https://sthjj.xuchang.gov.cn/BigFileUpLoadStorage/temp/2025-03-13/1f580b9e-371f-4704-a3eb-bbec0dce14cd/%E8%AE%B8%E6%98%8C%E8%88%AA%E6%BA%90%E5%B7%A5%E8%89%BA%E5%93%81%E6%9C%89%E9%99%90%E5%85%AC%E5%8F%B8%E9%A1%B9%E7%9B%AE%E7%8E%AF%E5%A2%83%E5%BD%B1%E5%93%8D%E6%8A%A5%E5%91%8A%E8%A1%A8%281%29.pdf#page=6',
   },
+  [hairId('许昌源再生发制品有限公司')]: {
+    position: [dms(113, 49, 34), dms(34, 5, 38)],
+    address: { zh: '河南省许昌市建安区尚集产业集聚区繁荣路中段100号', en: "100 Fanrong Road, Shangji Industrial Zone, Jian'an, Xuchang, Henan" },
+    description: projectCenter,
+    source: xuchangEia + '20211014150530310.pdf#page=6',
+  },
+  [hairId('许昌娜芙妮发制品有限公司')]: {
+    position: [dms(113, 48, 27.017), dms(34, 0, 3.434)],
+    address: { zh: '河南省许昌市经济技术产业集聚区瑞祥路2087号', en: '2087 Ruixiang Road, Economic and Technological Industrial Zone, Xuchang, Henan' },
+    description: projectCenter,
+    source: 'https://sthjj.xuchang.gov.cn/BigFileUpLoadStorage/temp/2023-05-22/d9b121a9-ffa5-40da-a170-5fc42a5e26b8/' + encodeURIComponent('许昌娜芙妮发制品有限公司年产180万条发制品项目全本.pdf') + '#page=6',
+  },
+  [hairId('许昌市建安区金福源发制品有限公司')]: {
+    position: [dms(113, 49, 16), dms(34, 5, 38)],
+    address: { zh: '河南省许昌市建安区尚集产业集聚区滨河路南段东侧', en: "East side of Binhe Road South, Shangji Industrial Zone, Jian'an, Xuchang, Henan" },
+    description: projectCenter,
+    source: xuchangEia + '20210916110914486.pdf#page=6',
+  },
   gree: {
     position: [113.499791, 22.239581],
     address: { zh: '广东省珠海市香洲区金鸡路789号格力厂区50栋', en: 'Building 50, Gree campus, 789 Jinji Road, Xiangzhou, Zhuhai, Guangdong' },

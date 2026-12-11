@@ -1,5 +1,6 @@
 import type { FactorySupplier, Place, ProductCategory } from './factory-suppliers'
 import { supplierSites } from './supplier-map-evidence'
+import { streetAddresses } from './supplier-street-addresses'
 
 const B = (zh: string, en: string) => ({ zh, en })
 const catalog = {
@@ -42,6 +43,12 @@ const area = (zh: string, en: string): Location => ({
 })
 const business = (zh: string, en: string): Location => ({ addressType: 'public', address: B(zh, en) })
 const filedHairProjects: Profile[] = [
+  { name: '许昌源再生发制品有限公司', en: 'Xuchang Yuanzaisheng Hair Products Co., Ltd.', products: ['weft'] as Item[],
+    description: B('公开环评资料列有工艺发条生产项目。', 'Public environmental filings list a hair weft manufacturing project.') },
+  { name: '许昌娜芙妮发制品有限公司', en: 'Xuchang Nafuni Hair Products Co., Ltd.', products: ['processing'] as Item[],
+    description: B('公开环评资料列有发制品生产项目。', 'Public environmental filings list a hair products manufacturing project.') },
+  { name: '许昌市建安区金福源发制品有限公司', en: "Jinfuyuan Hair Products Co., Ltd., Jian'an, Xuchang", products: ['weft'] as Item[],
+    description: B('公开环评资料列有工艺发条生产技改项目。', 'Public environmental filings list a hair weft manufacturing upgrade.') },
   { name: '许昌长和实业有限公司', en: 'Xuchang Changhe Industrial Co., Ltd.', products: ['processing'] as Item[],
     description: B('公示资料列有发制品生产车间改扩建项目。', 'Public filings describe a hair products workshop expansion.') },
   { name: '许昌航源工艺品有限公司', en: 'Xuchang Hangyuan Crafts Co., Ltd.', products: ['training', 'processing'] as Item[],
@@ -50,6 +57,16 @@ const filedHairProjects: Profile[] = [
   const site = supplierSites['hair-' + encodeURIComponent(profile.name)]!
   return { ...profile, place: 'xuchang', location: { addressType: 'public', address: site.address }, sources: [site.source] }
 })
+const tiantaiSite = streetAddresses['许昌天泰实业有限公司']!
+const tiantaiProfile: Profile = {
+  name: '许昌天泰实业有限公司',
+  en: 'Xuchang Tiantai Industrial Co., Ltd.',
+  place: 'xuchang',
+  products: ['weft'],
+  description: B('环评报告列有工艺发条生产线技术改造项目。', 'The environmental filing lists a hair weft production upgrade.'),
+  location: { addressType: 'base', address: tiantaiSite.address },
+  sources: [tiantaiSite.source],
+}
 const xuchang = area('河南省许昌市', 'Xuchang, Henan')
 const weidu = area('河南省许昌市魏都区', 'Weidu, Xuchang, Henan')
 const jianan = area('河南省许昌市建安区', 'Jian’an, Xuchang, Henan')
@@ -328,7 +345,7 @@ for (const [name, place, location, products, url] of supplierListings) {
   })
 }
 
-export const hairSuppliers: FactorySupplier[] = [...profiles, ...filedHairProjects].map(profile => {
+export const hairSuppliers: FactorySupplier[] = [...profiles, ...filedHairProjects, tiantaiProfile].map(profile => {
   const items = profile.products.map(key => catalog[key])
   const categories = Array.from(new Set(items.flatMap(([, , ...keys]) => keys)))
   return {

@@ -6,6 +6,7 @@ import { sourcingPlaces } from './sourcing-places'
 import { hairSuppliers } from './hair-suppliers'
 import { englishCompanyName, hasHan } from './supplier-english-name'
 import { exportDestinations, supplierSites } from './supplier-map-evidence'
+import { streetAddresses } from './supplier-street-addresses'
 
 const B = (zh: string, en: string) => ({ zh, en })
 
@@ -337,9 +338,18 @@ const companyNames = new Set(detailedSuppliers.map(supplier => companyKey(suppli
 export const factorySuppliers = [
   ...detailedSuppliers,
   ...publicRosterSuppliers(places).filter(supplier => !companyNames.has(companyKey(supplier.name.zh))),
-].map(supplier => hasHan(supplier.name.en)
-  ? { ...supplier, name: { ...supplier.name, en: englishCompanyName(supplier.name.zh, places[supplier.place]) }, englishNameRendered: true }
-  : { ...supplier, englishNameRendered: false })
+].map(supplier => {
+  const streetAddress = streetAddresses[companyKey(supplier.name.zh)]
+  const place = streetAddress?.place ?? supplier.place
+  const englishNameRendered = hasHan(supplier.name.en)
+  return {
+    ...supplier,
+    place,
+    name: englishNameRendered ? { ...supplier.name, en: englishCompanyName(supplier.name.zh, places[place]) } : supplier.name,
+    englishNameRendered,
+    streetAddress,
+  }
+})
 
 const separators = new RegExp('[^\\p{L}\\p{N}]+', 'gu')
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(separators, ' ').trim()
@@ -352,6 +362,7 @@ const searchIndex = new Map(factorySuppliers.map(supplier => {
   const searchText = [
     supplier.id, ...Object.values(supplier.name), ...Object.values(supplier.address), ...Object.values(supplier.about),
     ...(site ? Object.values(site.address) : []),
+    ...(supplier.streetAddress ? Object.values(supplier.streetAddress.address) : []),
     ...(destination ? Object.values(destination.country) : []),
     place.zh, place.en, place.province, place.region,
     ...(supplier.industry === 'hair' ? [place.zh + '假发厂', place.zh + '假发工厂', place.zh + '发制品'] : []),

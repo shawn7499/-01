@@ -45,6 +45,8 @@ type Props = {
   counts: ReadonlyMap<Place, number>
   onSelect: (city: Place) => void
   selection: SupplierMapSelection | null
+  pins: (SupplierMapSelection & { site: NonNullable<SupplierMapSelection['site']> })[]
+  onLocate: (selection: SupplierMapSelection) => void
   onClear: () => void
 }
 
@@ -55,8 +57,15 @@ const boundsFor = (points: Point[]): LngLatBoundsLike => {
   return [[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]]
 }
 
-function showArea(map: StreetMap, city: Props['city'], counts: Props['counts']) {
+function showArea(map: StreetMap, city: Props['city'], counts: Props['counts'], pins: Props['pins']) {
   const center = city === 'all' ? undefined : centers[city]
+  const locationsWithPins = pins.map(pin => pin.site.position)
+  if (pins.length === 1 && (city !== 'all' || (counts.size === 1 && counts.get(pins[0].place) === 1))) {
+    return map.jumpTo({ center: locationsWithPins[0], zoom: city === 'all' ? 15 : cityZoom })
+  }
+  if (city !== 'all' && pins.length > 1) {
+    return map.fitBounds(boundsFor(locationsWithPins), { padding: 52, maxZoom: cityZoom, duration: 0 })
+  }
   if (center) return map.jumpTo({ center, zoom: cityZoom })
   const locations = Array.from(counts.keys(), id => centers[id]).filter((point): point is Point => !!point)
   if (city === 'all' && locations.length === 1) return map.jumpTo({ center: locations[0], zoom: 8 })
@@ -113,17 +122,19 @@ export function supplierAddressUrl(address: string, city: Place) {
   return 'https://uri.amap.com/search?' + params
 }
 
-export default function PowerSupplierMap({ lang, city, counts, onSelect, selection, onClear }: Props) {
+export default function PowerSupplierMap({ lang, city, counts, onSelect, selection, pins, onLocate, onClear }: Props) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<StreetMap | null>(null)
   const select = useRef(onSelect)
+  const locate = useRef(onLocate)
   const zh = lang === 'zh'
   const tr = (cn: string, en: string) => zh ? cn : en
   const resetLabel = tr('复位视图', 'Reset view')
 
   useEffect(() => { select.current = onSelect }, [onSelect])
+  useEffect(() => { locate.current = onLocate }, [onLocate])
 
   useEffect(() => {
     if (!host.current) return
@@ -175,11 +186,11 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect, selecti
     if (status !== 'ready' || !map.current) return
     const instance = map.current
     if (selection) return
-    const fitResults = () => showArea(instance, city, counts)
+    const fitResults = () => showArea(instance, city, counts, pins)
     fitResults()
     instance.on('resize', fitResults)
     return () => { instance.off('resize', fitResults) }
-  }, [city, status, counts, selection])
+  }, [city, status, counts, selection, pins])
 
   useEffect(() => {
     if (status !== 'ready' || !map.current || !selection) return
@@ -190,7 +201,7 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect, selecti
     const markers: Marker[] = []
     const track = destination ? destinationArc(origin, destination.labelPoint) : []
     const fitSelection = () => {
-      if (!destination) instance.jumpTo({ center: origin, zoom: 16 })
+      if (!destination) instance.jumpTo({ center: origin, zoom: 17 })
       else instance.fitBounds(boundsFor(track), { padding: 48, maxZoom: 5, duration: 0 })
     }
     let stopped = false
@@ -240,6 +251,21 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect, selecti
       if (stopped) return
       draw = () => {
         markers.splice(0).forEach(marker => marker.remove())
+        if (city !== 'all' || instance.getZoom() >= cityZoom) {
+          const visible = pins.filter(pin => instance.getBounds().contains(pin.site.position))
+          if (visible.length) {
+            for (const pin of visible) {
+              const button = document.createElement('button')
+              button.type = 'button'
+              button.className = styles.streetPin
+              button.title = pin.name[lang] + ' · ' + pin.site.address[lang]
+              button.setAttribute('aria-label', button.title)
+              button.addEventListener('click', () => locate.current(pin))
+              markers.push(new Marker({ element: button, anchor: 'center' }).setLngLat(pin.site.position).addTo(instance))
+            }
+            return
+          }
+        }
         for (const { anchor: id, total: count, points, position } of groupCities(instance, counts)) {
           const group = points.length > 1
           const label = group
@@ -265,19 +291,19 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect, selecti
         }
       }
       draw()
-      instance.on('zoomend', draw)
+      instance.on('moveend', draw)
     })
     return () => {
       stopped = true
-      if (draw) instance.off('zoomend', draw)
+      if (draw) instance.off('moveend', draw)
       markers.forEach(marker => marker.remove())
     }
-  }, [counts, city, status, zh, selection, lang])
+  }, [counts, city, status, zh, selection, lang, pins])
 
   return (
     <>
       <div className={styles.mapToolbar}>
-        <button type="button" aria-label={resetLabel} title={resetLabel} disabled={!selection && status !== 'ready'} onClick={() => { if (selection) onClear(); else if (map.current) showArea(map.current, city, counts) }}>
+        <button type="button" aria-label={resetLabel} title={resetLabel} disabled={!selection && status !== 'ready'} onClick={() => { if (selection) onClear(); else if (map.current) showArea(map.current, city, counts, pins) }}>
           <PowerSupplierIcon name="reset" /><span className={styles.mapResetText}>{resetLabel}</span>
         </button>
       </div>
@@ -288,6 +314,10 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect, selecti
             ? [selection.destination.product[lang], selection.destination.period[lang], selection.destination.volume[lang],
               selection.site ? tr('企业点位出发', 'From company site') : tr('从所在城市示意', 'Starts at city center')].join(' · ')
             : selection.site && selection.site.address[lang] + ' · ' + selection.site.description[lang]}</span>
+          {!selection.destination && selection.site && <span className={styles.locationLinks}>
+            <a href={selection.site.source} target="_blank" rel="noreferrer">{tr('查看点位来源', 'Location source')} ↗</a>
+            <a href={supplierAddressUrl(selection.site.address.zh, selection.place)} target="_blank" rel="noreferrer">{tr('在高德查此地址', 'Open address in Amap')} ↗</a>
+          </span>}
         </div>
         <button type="button" onClick={onClear}>{tr('返回厂商分布', 'Back to suppliers')}</button>
       </div>}
@@ -309,7 +339,7 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect, selecti
       <div className={styles.mapCaption}>
         <span className={styles.mapKey}>{selection?.destination
           ? tr('连线指向目的国，仅用于示意，不表示航线或该企业从此处发货。', 'The line shows the destination country, not a shipping route or departure address.')
-          : tr('数字为城市厂商总数。厂商卡片中有公开坐标的地点可以单独定位。', 'Numbered markers show city totals. Use a card to locate a supplier with published coordinates.')}</span>
+          : tr('数字为城市厂商总数。放大后，青色点标记有公开坐标的企业；点击查看街道、园区或厂址。', 'Numbered markers show city totals. Zoom in to see cyan pins for suppliers with published coordinates. Select a pin to view its address.')}</span>
         <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{tr('反馈街道地图数据', 'Report a street map issue')} ↗</a>
       </div>
     </>
