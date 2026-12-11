@@ -97,6 +97,7 @@ async function fetchFeed(url: string, sourceName: string) {
       'User-Agent': 'Mozilla/5.0 (compatible; ShawnWickNewsBot/1.0)',
     },
     cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
   });
 
   if (!response.ok) {
@@ -134,7 +135,7 @@ async function refreshCache(existingArticles: NewsArticle[] = []): Promise<NewsC
     merged.set(article.id, article);
   }
 
-  for (const [sourceName, url] of Object.entries(RSS_SOURCES)) {
+  await Promise.all(Object.entries(RSS_SOURCES).map(async ([sourceName, url]) => {
     try {
       const feed = await fetchFeed(url, sourceName);
       feed.items.slice(0, FEED_ITEM_LIMIT).forEach((item) => {
@@ -157,7 +158,7 @@ async function refreshCache(existingArticles: NewsArticle[] = []): Promise<NewsC
     } catch (error) {
       console.error(`Failed to fetch ${sourceName}:`, error);
     }
-  }
+  }));
 
   const articles = Array.from(merged.values())
     .sort((a, b) => new Date(b.published).getTime() - new Date(a.published).getTime())
@@ -200,8 +201,9 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const requestedLimit = parseInt(searchParams.get('limit') || String(MAX_PAGE_SIZE), 10);
-    const limit = Math.min(Math.max(requestedLimit, 1), MAX_PAGE_SIZE);
-    const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0);
+    const requestedOffset = parseInt(searchParams.get('offset') || '0', 10);
+    const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), MAX_PAGE_SIZE) : MAX_PAGE_SIZE;
+    const offset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
     const sourceFilter = searchParams.get('source');
     const categoryFilter = searchParams.get('category');
 

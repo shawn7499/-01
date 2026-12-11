@@ -30,6 +30,20 @@ export const translations = {
       description: 'Transforming ideas into reality with cutting-edge technology.',
       items: [
         {
+          title: 'AI Studio',
+          desc: 'From the first prompt to a moving image. Pair your local GPU, shape a scene with the assistant and compare the results side by side.',
+          stats: ['Local GPU', 'Text to image', 'Image to video'],
+          btnText: 'Open studio',
+          href: '/ai-studio',
+        },
+        {
+          title: 'China Supplier Map',
+          desc: 'Search by product, company or city. Explore manufacturing locations, public contacts and documented export destinations.',
+          stats: ['Supplier directory', 'Street map', 'Export data'],
+          btnText: 'Explore map',
+          href: '/power-suppliers',
+        },
+        {
           title: 'Crypto News Platform',
           desc: 'Real-time cryptocurrency news aggregation with intelligent categorization. Multi-source RSS feeds with automatic translation.',
           stats: ['Real-time Updates', 'Auto Translation', 'Smart Filtering'],
@@ -110,6 +124,20 @@ export const translations = {
       title: '活跃项目',
       description: '用尖端技术将想法转化为现实。',
       items: [
+        {
+          title: 'AI 工作台',
+          desc: '用本机显卡把创意变成图片，再让画面动起来。和 AI 讨论镜头，从历史作品中并排对比不同版本。',
+          stats: ['本地显卡', '文生图', '图生视频'],
+          btnText: '进入工作台',
+          href: '/ai-studio',
+        },
+        {
+          title: '中国供应商地图',
+          desc: '从产品、企业或城市出发，查找制造商的公开地址、联系方式和有据可查的出口目的地。',
+          stats: ['厂商目录', '街道地图', '出口数据'],
+          btnText: '探索地图',
+          href: '/power-suppliers',
+        },
         {
           title: '加密货币新闻平台',
           desc: '实时加密货币新闻聚合，智能分类。多源 RSS 订阅，自动翻译。',

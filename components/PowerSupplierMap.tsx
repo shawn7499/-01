@@ -6,6 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { places, type Place } from '@/lib/factory-suppliers'
 import { sourcingPlaces } from '@/lib/sourcing-places'
 import type { DirectoryLanguage } from '@/lib/power-suppliers'
+import { destinationArc, type MapPoint, type SupplierMapSelection } from '@/lib/supplier-map-evidence'
 import PowerSupplierIcon from './PowerSupplierIcon'
 import styles from './PowerSupplierDirectory.module.css'
 
@@ -43,6 +44,8 @@ type Props = {
   city: Place | 'all'
   counts: ReadonlyMap<Place, number>
   onSelect: (city: Place) => void
+  selection: SupplierMapSelection | null
+  onClear: () => void
 }
 
 type Point = [number, number]
@@ -110,7 +113,7 @@ export function supplierAddressUrl(address: string, city: Place) {
   return 'https://uri.amap.com/search?' + params
 }
 
-export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props) {
+export default function PowerSupplierMap({ lang, city, counts, onSelect, selection, onClear }: Props) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
   const host = useRef<HTMLDivElement>(null)
@@ -137,7 +140,7 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
         style: streetStyle,
         bounds: countryBounds,
         fitBoundsOptions: { padding: 22 },
-        minZoom: 1.5,
+        minZoom: 0,
         maxZoom: 19,
         dragRotate: false,
         pitchWithRotate: false,
@@ -171,14 +174,64 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
   useEffect(() => {
     if (status !== 'ready' || !map.current) return
     const instance = map.current
+    if (selection) return
     const fitResults = () => showArea(instance, city, counts)
     fitResults()
     instance.on('resize', fitResults)
     return () => { instance.off('resize', fitResults) }
-  }, [city, status, counts])
+  }, [city, status, counts, selection])
 
   useEffect(() => {
-    if (status !== 'ready' || !map.current || city === 'unlocated') return
+    if (status !== 'ready' || !map.current || !selection) return
+    const instance = map.current
+    const origin = selection.site?.position ?? centers[selection.place]
+    if (!origin) return
+    const destination = selection.destination
+    const markers: Marker[] = []
+    const track = destination ? destinationArc(origin, destination.labelPoint) : []
+    const fitSelection = () => {
+      if (!destination) instance.jumpTo({ center: origin, zoom: 16 })
+      else instance.fitBounds(boundsFor(track), { padding: 48, maxZoom: 5, duration: 0 })
+    }
+    let stopped = false
+    if (destination) {
+      const data: GeoJSON.Feature<GeoJSON.LineString> = {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: track },
+        properties: {},
+      }
+      instance.addSource('supplier-export', { type: 'geojson', data })
+      instance.addLayer({
+        id: 'supplier-export', type: 'line', source: 'supplier-export',
+        paint: { 'line-color': '#76efde', 'line-width': 2.5, 'line-dasharray': [2.2, 1.45] },
+      })
+    }
+    const pin = (title: string, position: MapPoint, target: boolean, MarkerCtor: typeof Marker) => {
+      const node = document.createElement('span')
+      node.className = styles.selectedPin
+      node.dataset.target = String(target)
+      node.textContent = title
+      markers.push(new MarkerCtor({ element: node, anchor: 'bottom' }).setLngLat(position).addTo(instance))
+    }
+    void import('maplibre-gl').then(({ Marker }) => {
+      if (stopped) return
+      pin(selection.site ? (zh ? '企业点位' : 'Company site') : places[selection.place][lang], origin, false, Marker)
+      if (destination) pin(destination.country[lang], track[track.length - 1], true, Marker)
+    })
+    fitSelection()
+    instance.on('resize', fitSelection)
+    return () => {
+      stopped = true
+      if (!instance.getCanvasContainer().isConnected || map.current !== instance) return
+      instance.off('resize', fitSelection)
+      markers.forEach(marker => marker.remove())
+      if (instance.getLayer('supplier-export')) instance.removeLayer('supplier-export')
+      if (instance.getSource('supplier-export')) instance.removeSource('supplier-export')
+    }
+  }, [lang, selection, status, zh])
+
+  useEffect(() => {
+    if (status !== 'ready' || !map.current || city === 'unlocated' || selection) return
     const instance = map.current
     let stopped = false
     const markers: Marker[] = []
@@ -219,18 +272,28 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
       if (draw) instance.off('zoomend', draw)
       markers.forEach(marker => marker.remove())
     }
-  }, [counts, city, status, zh])
+  }, [counts, city, status, zh, selection, lang])
 
   return (
     <>
       <div className={styles.mapToolbar}>
-        <button type="button" aria-label={resetLabel} title={resetLabel} disabled={status !== 'ready'} onClick={() => { if (map.current) showArea(map.current, city, counts) }}>
+        <button type="button" aria-label={resetLabel} title={resetLabel} disabled={!selection && status !== 'ready'} onClick={() => { if (selection) onClear(); else if (map.current) showArea(map.current, city, counts) }}>
           <PowerSupplierIcon name="reset" /><span className={styles.mapResetText}>{resetLabel}</span>
         </button>
       </div>
+      {selection && <div className={styles.selectedInfo} role="status">
+        <div>
+          <strong>{selection.name[lang]}{selection.destination && ' → ' + selection.destination.country[lang]}</strong>
+          <span>{selection.destination
+            ? [selection.destination.product[lang], selection.destination.period[lang], selection.destination.volume[lang],
+              selection.site ? tr('企业点位出发', 'From company site') : tr('从所在城市示意', 'Starts at city center')].join(' · ')
+            : selection.site && selection.site.address[lang] + ' · ' + selection.site.description[lang]}</span>
+        </div>
+        <button type="button" onClick={onClear}>{tr('返回厂商分布', 'Back to suppliers')}</button>
+      </div>}
       <div className={styles.mapCanvas}>
         <div ref={host} className={styles.mapLayer} aria-label={tr('可交互街道地图', 'Interactive street map')} />
-        {status === 'ready' && (city === 'unlocated' || !Array.from(counts.keys()).some(id => centers[id])) &&
+        {status === 'ready' && !selection && (city === 'unlocated' || !Array.from(counts.keys()).some(id => centers[id])) &&
           <p className={styles.mapNotice}>{counts.size ? tr('城市尚未核实，请在下方查看目录。', 'Location unconfirmed. See the directory below.') : tr('没有匹配的厂商', 'No matching suppliers')}</p>}
         {status === 'loading' && <p className={styles.mapNotice} role="status">{tr('正在加载街道地图…', 'Loading street map…')}</p>}
         {status === 'failed' && (
@@ -244,7 +307,9 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect }: Props
         )}
       </div>
       <div className={styles.mapCaption}>
-        <span className={styles.mapKey}>{tr('数字为附近城市厂商总数，放大可展开。标记不代表厂址，城市待核的厂商仅在目录中显示。', 'Zoom to separate city totals. Markers are not factory addresses. Unlocated suppliers appear only in the directory.')}</span>
+        <span className={styles.mapKey}>{selection?.destination
+          ? tr('连线指向目的国，仅用于示意，不表示航线或该企业从此处发货。', 'The line shows the destination country, not a shipping route or departure address.')
+          : tr('数字为城市厂商总数。厂商卡片中有公开坐标的地点可以单独定位。', 'Numbered markers show city totals. Use a card to locate a supplier with published coordinates.')}</span>
         <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{tr('反馈街道地图数据', 'Report a street map issue')} ↗</a>
       </div>
     </>

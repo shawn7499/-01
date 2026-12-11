@@ -27,8 +27,8 @@ export default function StudioArtifact({ code, item, lang, onAnimate }: {
   }, [code, item.id])
 
   return (
-    <article className="min-w-0 border border-white/12 bg-[#101a14]">
-      <div className="flex min-h-36 items-center justify-center bg-[#090e0b] p-2">
+    <article className="min-w-0 border border-white/12 overflow-hidden rounded-[1.6rem] bg-white/[0.045]">
+      <div className="flex min-h-36 items-center justify-center bg-black/40 p-2">
         {media && (item.kind === 'video'
           ? <video src={media.url} controls playsInline preload="metadata" className="max-h-[24rem] w-full" />
           // eslint-disable-next-line @next/next/no-img-element
@@ -41,8 +41,8 @@ export default function StudioArtifact({ code, item, lang, onAnimate }: {
         <p className="break-words whitespace-pre-wrap text-white/85">{item.prompt}</p>
         <p className="text-xs text-white/50">{item.model} · {item.node} · {item.aspect}</p>
         {media && <div className="flex flex-wrap gap-2">
-          <a href={media.url} download={item.id + (item.kind === 'image' ? '.png' : '.mp4')} className="border border-white/15 px-3 py-2">{zh ? '下载' : 'Download'}</a>
-          {item.kind === 'image' && <button type="button" onClick={() => onAnimate(media.blob)} className="border border-emerald-200/25 px-3 py-2 text-emerald-200">{zh ? '用于图生视频' : 'Animate this image'}</button>}
+          <a href={media.url} download={item.id + (item.kind === 'image' ? '.png' : '.mp4')} className="rounded-full border border-white/15 px-3 py-2">{zh ? '下载' : 'Download'}</a>
+          {item.kind === 'image' && <button type="button" onClick={() => onAnimate(media.blob)} className="rounded-full border border-white/25 px-3 py-2 text-white">{zh ? '用于图生视频' : 'Animate this image'}</button>}
         </div>}
       </div>
     </article>

@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 
 import DesktopHoverNav from '@/components/DesktopHoverNav'
@@ -25,6 +25,19 @@ export default function Home() {
   const [lang, setLang] = useState<'en' | 'zh'>('en')
   const [ideasMenuOpen, setIdeasMenuOpen] = useState(false)
   const t = translations[lang]
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('wick-language')
+      if (saved === 'zh' || saved === 'en') setLang(saved)
+      else if (navigator.language.startsWith('zh')) setLang('zh')
+    } catch { /* Storage is optional. */ }
+  }, [])
+  useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en' }, [lang])
+
+  function changeLanguage(next: 'zh' | 'en') {
+    setLang(next)
+    try { localStorage.setItem('wick-language', next) } catch { /* Storage is optional. */ }
+  }
   const ideasCopy = incubatingHomeCopy[lang]
 
   const contactItems = [
@@ -37,7 +50,7 @@ export default function Home() {
 
   return (
     <div className="bg-black text-white">
-      <LanguageSwitcher currentLang={lang} onLanguageChange={setLang} />
+      <LanguageSwitcher currentLang={lang} onLanguageChange={changeLanguage} />
 
       <nav className="fixed top-0 left-0 right-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-3 py-3 md:px-6 md:py-4">

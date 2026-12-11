@@ -4,7 +4,7 @@ import DesktopHoverNav from '@/components/DesktopHoverNav'
 import { siteNavItems } from '@/lib/navigation'
 
 type Lang = 'en' | 'zh'
-type ActivePage = 'home' | 'news' | 'intelligence' | 'stocks' | 'studio' | 'power-suppliers' | 'none'
+type ActivePage = 'home' | 'news' | 'intelligence' | 'studio' | 'power-suppliers' | 'none'
 
 type SiteHeaderProps = {
   lang: Lang
@@ -39,6 +39,8 @@ export default function SiteHeader({
             ] as const).map((item) => (
               <button
                 key={item.value}
+                type="button"
+                aria-pressed={lang === item.value}
                 onClick={() => onLanguageChange(item.value)}
                 className={`rounded-full px-3 py-1.5 text-xs font-semibold transition sm:px-4 ${
                   lang === item.value

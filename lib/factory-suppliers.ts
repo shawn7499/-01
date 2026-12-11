@@ -4,6 +4,8 @@ import { topExportSuppliers } from './top-export-suppliers'
 import { publicRosterSuppliers } from './public-roster-suppliers'
 import { sourcingPlaces } from './sourcing-places'
 import { hairSuppliers } from './hair-suppliers'
+import { englishCompanyName, hasHan } from './supplier-english-name'
+import { exportDestinations, supplierSites } from './supplier-map-evidence'
 
 const B = (zh: string, en: string) => ({ zh, en })
 
@@ -335,7 +337,9 @@ const companyNames = new Set(detailedSuppliers.map(supplier => companyKey(suppli
 export const factorySuppliers = [
   ...detailedSuppliers,
   ...publicRosterSuppliers(places).filter(supplier => !companyNames.has(companyKey(supplier.name.zh))),
-]
+].map(supplier => hasHan(supplier.name.en)
+  ? { ...supplier, name: { ...supplier.name, en: englishCompanyName(supplier.name.zh, places[supplier.place]) }, englishNameRendered: true }
+  : { ...supplier, englishNameRendered: false })
 
 const separators = new RegExp('[^\\p{L}\\p{N}]+', 'gu')
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(separators, ' ').trim()
@@ -343,8 +347,12 @@ const industrySearch = Object.entries(industries).flatMap(([industry, label]) =>
   Object.values(label).map(value => [normalize(value), industry as Industry] as const))
 const searchIndex = new Map(factorySuppliers.map(supplier => {
   const place = places[supplier.place]
+  const site = supplierSites[supplier.id]
+  const destination = exportDestinations[supplier.id]
   const searchText = [
     supplier.id, ...Object.values(supplier.name), ...Object.values(supplier.address), ...Object.values(supplier.about),
+    ...(site ? Object.values(site.address) : []),
+    ...(destination ? Object.values(destination.country) : []),
     place.zh, place.en, place.province, place.region,
     ...(supplier.industry === 'hair' ? [place.zh + '假发厂', place.zh + '假发工厂', place.zh + '发制品'] : []),
     ...supplier.products.flatMap(product => Object.values(product)),

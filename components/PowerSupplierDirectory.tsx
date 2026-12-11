@@ -6,6 +6,7 @@ import type { DirectoryLanguage } from '@/lib/power-suppliers'
 import { exportLines, exportSources, exportYears } from '@/lib/china-export-reference'
 import { comtradeSource, exportTop50, top50Report } from '@/lib/china-export-top50'
 import { categories, factorySuppliers, filters, findFactorySuppliers, industries, places, type Industry, type Place, type ProductCategory } from '@/lib/factory-suppliers'
+import { exportDestinations, supplierSites, type SupplierMapSelection } from '@/lib/supplier-map-evidence'
 import PowerSupplierIcon from './PowerSupplierIcon'
 import PowerSupplierMap, { supplierAddressUrl } from './PowerSupplierMap'
 import styles from './PowerSupplierDirectory.module.css'
@@ -14,7 +15,10 @@ const allCities = new Set(factorySuppliers.map(supplier => supplier.place).filte
 const hairCount = factorySuppliers.filter(supplier => supplier.industry === 'hair').length
 const checkedOn = '2026-12-11'
 const pageSize = 8
+const streetCount = factorySuppliers.filter(supplier => !supplier.addressPrecision || supplierSites[supplier.id]).length
+const exportCount = Object.keys(exportDestinations).length
 type ContactFilter = 'all' | 'listed'
+type EvidenceFilter = 'all' | 'address' | 'exports'
 const industryOptions = Object.keys(industries) as Industry[]
 const addressLabels = {
   office: { zh: '总部 / 办公地址', en: 'Head office / business address' },
@@ -40,6 +44,8 @@ export default function PowerSupplierDirectory() {
   const [exportRank, setExportRank] = useState<number | null>(null)
   const [city, setCity] = useState<Place | 'all'>('all')
   const [contactFilter, setContactFilter] = useState<ContactFilter>('all')
+  const [evidenceFilter, setEvidenceFilter] = useState<EvidenceFilter>('all')
+  const [mapSelection, setMapSelection] = useState<SupplierMapSelection | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const mapHeading = useRef<HTMLHeadingElement>(null)
@@ -52,11 +58,13 @@ export default function PowerSupplierDirectory() {
   const { matching, cityCounts } = useMemo(() => {
     const matching = findFactorySuppliers(query, industry, category).filter(supplier =>
       (!heading || heading.suppliers.includes(supplier.id)) &&
+      (evidenceFilter !== 'address' || !supplier.addressPrecision || !!supplierSites[supplier.id]) &&
+      (evidenceFilter !== 'exports' || !!exportDestinations[supplier.id]) &&
       (contactFilter === 'all' || !!(supplier.contact.phone || supplier.contact.email || supplier.contact.url)))
     const cityCounts = new Map<Place, number>()
     for (const supplier of matching) cityCounts.set(supplier.place, (cityCounts.get(supplier.place) || 0) + 1)
     return { matching, cityCounts }
-  }, [query, industry, category, heading, contactFilter])
+  }, [query, industry, category, heading, contactFilter, evidenceFilter])
   const results = useMemo(() => city === 'all' ? matching : matching.filter(supplier => supplier.place === city), [matching, city])
   const pageCount = Math.ceil(results.length / pageSize)
   const start = (page - 1) * pageSize
@@ -92,12 +100,12 @@ export default function PowerSupplierDirectory() {
     setQuery('')
     changeIndustry('all')
     setContactFilter('all')
+    setEvidenceFilter('all')
   }
 
   function changeQuery(value: string) {
     setQuery(value)
-    setCity('all')
-    setPage(1)
+    changeCity('all')
   }
 
   function changeIndustry(value: Industry | 'all') {
@@ -108,19 +116,24 @@ export default function PowerSupplierDirectory() {
     setIndustry(value)
     setCategory('all')
     setExportRank(null)
-    setCity('all')
-    setPage(1)
+    changeCity('all')
   }
 
   function changeCategory(value: ProductCategory | 'all') {
     setCategory(value)
-    setCity('all')
-    setPage(1)
+    changeCity('all')
   }
 
   function changeCity(value: Place | 'all') {
     setCity(value)
     setPage(1)
+    setMapSelection(null)
+  }
+
+  function inspectMap(selection: SupplierMapSelection) {
+    setMapSelection(selection)
+    mapHeading.current?.focus({ preventScroll: true })
+    mapHeading.current?.scrollIntoView({ block: 'start' })
   }
 
   function changePage(value: number) {
@@ -206,6 +219,16 @@ export default function PowerSupplierDirectory() {
           }}>
             <PowerSupplierIcon name="hair" />{tr('假发工厂', 'Wig factories')}<span>{hairCount}</span>
           </button>
+          <div className={styles.evidenceFilters} role="group" aria-label={tr('按资料完整度筛选', 'Filter by available evidence')}>
+            <button type="button" aria-pressed={evidenceFilter === 'address'} onClick={() => {
+              setEvidenceFilter(evidenceFilter === 'address' ? 'all' : 'address')
+              changeCity('all')
+            }}>{tr('有详细地址', 'Detailed address')} · {streetCount}</button>
+            <button type="button" aria-pressed={evidenceFilter === 'exports'} onClick={() => {
+              setEvidenceFilter(evidenceFilter === 'exports' ? 'all' : 'exports')
+              changeCity('all')
+            }}>{tr('有出口排名数据', 'Export data available')} · {exportCount}</button>
+          </div>
           {industry !== 'all' && <div key={industry} className={styles.filters} role="group" aria-label={tr('产品与服务类别', 'Product and service categories')}>
             <button type="button" aria-pressed={category === 'all'} onClick={() => changeCategory('all')}>{tr('全部产品', 'All products')}</button>
             {filters[industry].map(key => (
@@ -225,7 +248,8 @@ export default function PowerSupplierDirectory() {
               <a className={styles.jumpInline} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
               <a className={styles.rankJump} href="#top-exports" onClick={() => { if (rankPanel.current) rankPanel.current.open = true }}>{tr('出口前 50', 'Top 50 exports')}</a>
             </div>
-            <PowerSupplierMap lang={lang} city={city} counts={cityCounts} onSelect={id => changeCity(city === id ? 'all' : id)} />
+            <PowerSupplierMap lang={lang} city={city} counts={cityCounts} selection={mapSelection}
+              onClear={() => setMapSelection(null)} onSelect={id => changeCity(city === id ? 'all' : id)} />
             <a className={styles.jump} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
           </section>
 
@@ -235,7 +259,7 @@ export default function PowerSupplierDirectory() {
                 <h2 id="listing-heading" ref={listHeading} tabIndex={-1}>{city === 'all' ? tr('厂商目录', 'Manufacturers') : places[city][lang]}</h2>
                 <p role="status" className={styles.resultCount}>{zh ? `找到 ${results.length} 家厂商` : `${results.length} found`}{pageCount > 1 && tr(` · 第 ${page}/${pageCount} 页`, ` · Page ${page}/${pageCount}`)}</p>
               </div>
-              {(query || city !== 'all' || industry !== 'all' || contactFilter !== 'all' || heading) && <button className={styles.utility} onClick={reset} type="button">{tr('清除筛选', 'Clear filters')}</button>}
+              {(query || city !== 'all' || industry !== 'all' || contactFilter !== 'all' || evidenceFilter !== 'all' || heading) && <button className={styles.utility} onClick={reset} type="button">{tr('清除筛选', 'Clear filters')}</button>}
             </div>
             {results.length === 0 && <div className={styles.empty}><PowerSupplierIcon name="search" /><strong>{tr('没有匹配的厂商', 'No matching suppliers')}</strong><p>{tr('试试更短的产品名或英文缩写。', 'Try a shorter product name or abbreviation.')}</p></div>}
             <div className={styles.records}>
@@ -243,6 +267,8 @@ export default function PowerSupplierDirectory() {
                 const place = places[supplier.place]
                 const isOpen = expanded === supplier.id
                 const approximate = !!supplier.addressPrecision
+                const site = supplierSites[supplier.id]
+                const destination = exportDestinations[supplier.id]
                 const { phone, email, url, type } = supplier.contact
                 return (
                   <article className={styles.card} key={supplier.id}>
@@ -256,13 +282,20 @@ export default function PowerSupplierDirectory() {
                       }}><PowerSupplierIcon name="pin" />{place[lang]}{place.zh !== place.province && ' · ' + (zh ? place.province : place.region)}</button>}
                       <span>{industries[supplier.industry][lang]}</span>
                     </div>
-                    <h3 lang={supplier.publicRoster && !zh ? 'zh-CN' : undefined}>{supplier.name[lang]}</h3>
+                    <h3>{supplier.name[lang]}</h3>
+                    {!zh && <p className={styles.legalName}><span lang="zh-CN">{supplier.name.zh}</span>{supplier.englishNameRendered && <small>English rendering, not a registered name</small>}</p>}
                     <p className={styles.about}>{supplier.about[lang]}</p>
                     <ul className={styles.products} aria-label={supplier.publicRoster ? tr('公示类别', 'Published categories') : tr('主要产品', 'Main products')}>
                       {supplier.products.map(product => <li key={product.zh}>{product[lang]}</li>)}
                     </ul>
                     <dl className={styles.details}>
-                      <div><dt><PowerSupplierIcon name="pin" />{addressLabels[supplier.addressType][lang]}</dt><dd>{supplier.address[lang]}</dd></div>
+                      <div>
+                        <dt><PowerSupplierIcon name="pin" />{site ? tr('已公开点位', 'Published location') : addressLabels[supplier.addressType][lang]}</dt>
+                        <dd>{(site?.address ?? supplier.address)[lang]}{site && <a href={site.source} target="_blank" rel="noreferrer">{tr('点位出处', 'Location source')} ↗</a>}</dd>
+                      </div>
+                      {site && !approximate && site.address.zh !== supplier.address.zh && <div>
+                        <dt>{addressLabels[supplier.addressType][lang]}</dt><dd>{supplier.address[lang]}</dd>
+                      </div>}
                       <div><dt><PowerSupplierIcon name="contact" />{contactLabels[type][lang]}</dt><dd>
                         {phone && (phone.startsWith('400') && !zh
                           ? <span>{phone} (China hotline)</span>
@@ -272,8 +305,17 @@ export default function PowerSupplierDirectory() {
                         {type === 'unlisted' && <span>{tr('未核实公开业务联系方式', 'No public business contact verified')}</span>}
                       </dd></div>
                     </dl>
+                    {destination && <div className={styles.tradeData}>
+                      <strong>{tr('该时段出口量第一', 'Top export destination')} · {destination.country[lang]}</strong>
+                      <span>{destination.product[lang]} · {destination.period[lang]} · {destination.volume[lang]}</span>
+                      <a href={destination.source} target="_blank" rel="noreferrer">{tr('出口统计出处', 'Export data source')} ↗</a>
+                      <button type="button" onClick={() => inspectMap({ name: supplier.name, place: supplier.place, site, destination })}>{tr('显示出口连线', 'Show export link')} ↗</button>
+                    </div>}
                     <div className={styles.actions}>
-                      <a className={styles.addressAction} href={supplierAddressUrl(approximate ? supplier.name.zh : supplier.address.zh, supplier.place)} target="_blank" rel="noreferrer" title={tr('在高德地图中搜索', 'Search on Amap')}>{approximate ? tr('地图搜索厂商', 'Search on map') : tr('查详细地址', 'Look up address')} <PowerSupplierIcon name="external" /></a>
+                      {site && <button type="button" className={styles.addressAction} onClick={() => inspectMap({ name: supplier.name, site, place: supplier.place })}>
+                        {tr('地图定位', 'Locate on map')} <PowerSupplierIcon name="pin" />
+                      </button>}
+                      <a className={styles.addressAction} href={supplierAddressUrl(site?.address.zh ?? (approximate ? supplier.name.zh : supplier.address.zh), supplier.place)} target="_blank" rel="noreferrer" title={tr('在高德地图中搜索', 'Search on Amap')}>{approximate && !site ? tr('地图搜索厂商', 'Search on map') : tr('查街道地址', 'Look up street address')} <PowerSupplierIcon name="external" /></a>
                       {supplier.sourceUnavailable
                         ? <span className={styles.unavailable}>{new URL(supplier.sources[0]).hostname} · {tr('来源暂不可访问', 'Source unavailable')}</span>
                         : <a href={supplier.sources[0]} target="_blank" rel="noreferrer">{supplier.publicRoster ? tr('查看原始公示', 'View public listing') : tr('查看资料来源', 'View source')} <PowerSupplierIcon name="external" /></a>}
@@ -323,6 +365,7 @@ export default function PowerSupplierDirectory() {
         <footer className={styles.footer}>
           <p>{tr('目录依据公开资料整理，不是全国全量名录或出口额排名。地址可能是总部或业务联络点，采购或到访前请核实厂址和接单能力。', 'This public directory is neither a census nor an export ranking. Listed locations may be offices. Confirm production sites and availability before purchasing or visiting.')}</p>
           <p>{tr('资料查阅日期', 'Sources reviewed')} · <time dateTime={checkedOn}>{checkedOn}</time></p>
+          <p>{tr('未标注出口国的企业没有可核对的同口径排名。连线仅表示出口目的国，不是物流路线。', 'No country is shown where comparable export rankings are unavailable. Links indicate destination countries, not shipping routes.')}</p>
         </footer>
       </main>
     </div>

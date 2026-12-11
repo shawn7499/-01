@@ -1,4 +1,5 @@
 import type { FactorySupplier, Place, ProductCategory } from './factory-suppliers'
+import { supplierSites } from './supplier-map-evidence'
 
 const B = (zh: string, en: string) => ({ zh, en })
 const catalog = {
@@ -40,6 +41,15 @@ const area = (zh: string, en: string): Location => ({
   addressType: 'region', addressPrecision: 'district', address: B(zh, en),
 })
 const business = (zh: string, en: string): Location => ({ addressType: 'public', address: B(zh, en) })
+const filedHairProjects: Profile[] = [
+  { name: '许昌长和实业有限公司', en: 'Xuchang Changhe Industrial Co., Ltd.', products: ['processing'] as Item[],
+    description: B('公示资料列有发制品生产车间改扩建项目。', 'Public filings describe a hair products workshop expansion.') },
+  { name: '许昌航源工艺品有限公司', en: 'Xuchang Hangyuan Crafts Co., Ltd.', products: ['training', 'processing'] as Item[],
+    description: B('公示项目涉及教习头和发制品；目前是否投产待核。', 'The filing covers mannequin training heads and hair products. Operating status is unconfirmed.') },
+].map<Profile>(profile => {
+  const site = supplierSites['hair-' + encodeURIComponent(profile.name)]!
+  return { ...profile, place: 'xuchang', location: { addressType: 'public', address: site.address }, sources: [site.source] }
+})
 const xuchang = area('河南省许昌市', 'Xuchang, Henan')
 const weidu = area('河南省许昌市魏都区', 'Weidu, Xuchang, Henan')
 const jianan = area('河南省许昌市建安区', 'Jian’an, Xuchang, Henan')
@@ -318,7 +328,7 @@ for (const [name, place, location, products, url] of supplierListings) {
   })
 }
 
-export const hairSuppliers: FactorySupplier[] = profiles.map(profile => {
+export const hairSuppliers: FactorySupplier[] = [...profiles, ...filedHairProjects].map(profile => {
   const items = profile.products.map(key => catalog[key])
   const categories = Array.from(new Set(items.flatMap(([, , ...keys]) => keys)))
   return {

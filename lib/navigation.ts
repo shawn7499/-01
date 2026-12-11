@@ -57,15 +57,6 @@ export const siteNavItems: NavItem[] = [
       zh: '监控 Odaily 和 BlockBeats，并输出市场情报、风险和下一步动作。',
     },
   },
-  {
-    key: 'stocks',
-    href: '/stocks',
-    label: { en: 'Stock Radar', zh: '美股雷达' },
-    subtitle: {
-      en: 'Track KOL stock calls, mention momentum, and watchlist conviction.',
-      zh: '追踪美股 KOL 喊单、提及热度和观察名单强弱。',
-    },
-  },
 ]
 
 export const homeNavItems: NavItem[] = [
@@ -114,15 +105,6 @@ export const homeNavItems: NavItem[] = [
     subtitle: {
       en: 'Turn Odaily and BlockBeats headlines into intelligence cards.',
       zh: '把 Odaily 和 BlockBeats 消息整理成情报卡片。',
-    },
-  },
-  {
-    key: 'stocks',
-    href: '/stocks',
-    label: { en: 'Stock Radar', zh: '美股雷达' },
-    subtitle: {
-      en: 'Follow public KOL stock calls and build a watchlist from mention momentum.',
-      zh: '跟踪公开 KOL 美股喊单，用提及热度整理观察池。',
     },
   },
   {

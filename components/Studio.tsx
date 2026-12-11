@@ -56,16 +56,26 @@ export default function Studio() {
       const saved = localStorage.getItem('wick-language')
       if (saved === 'en' || saved === 'zh') setLang(saved)
     } catch { /* Optional preference. */ }
-    if (window.matchMedia('(min-width: 1280px)').matches) setChatOpen(true)
+    if (!navigator.language.startsWith('zh')) {
+      try { if (!localStorage.getItem('wick-language')) setLang('en') } catch { setLang('en') }
+    }
   }, [])
   useEffect(() => { document.documentElement.lang = zh ? 'zh-CN' : 'en' }, [zh])
 
   useEffect(() => {
     if (!code) return
     const controller = new AbortController()
+    let checking = false
     const check = async () => {
-      try { setHealth(await studioJson<Health>('/v1/status', code, { signal: controller.signal })) }
-      catch { /* A running job can still recover after a brief network delay. */ }
+      if (checking) return
+      checking = true
+      try {
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])
+        const status = await studioJson<Health>('/v1/status', code, { signal })
+        if (!controller.signal.aborted) setHealth(status.version === 2 ? status : undefined)
+      } catch {
+        if (!controller.signal.aborted) setHealth(undefined)
+      } finally { checking = false }
     }
     const timer = window.setInterval(() => { if (!document.hidden) void check() }, 5000)
     return () => { controller.abort(); clearInterval(timer) }
@@ -112,7 +122,7 @@ export default function Studio() {
       setHealth(status)
       setDraftCode('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr('无法连接本机后台。', 'Could not connect.'))
+      setError(e instanceof Error && !(e instanceof TypeError) ? e.message : tr('无法连接，请确认已启动本机服务，并允许浏览器访问本地网络。', 'Start the local worker and allow local network access in your browser.'))
     } finally { setConnecting(false) }
   }
 
@@ -173,29 +183,35 @@ export default function Studio() {
   const nodes = health?.nodes || []
   const modeLabels = modeNames[lang]
   return (
-    <div className="min-h-screen bg-[#080d0b] text-[#ecf3ee]">
+    <div className="relative isolate min-h-screen bg-black text-white [&_button]:transition-colors [&_textarea]:rounded-2xl [&_textarea]:outline-offset-4 [&_input]:rounded-xl [&_select]:rounded-full">
       <SiteHeader lang={lang} onLanguageChange={next => { setLang(next); try { localStorage.setItem('wick-language', next) } catch {} }} active="studio" />
+      <div aria-hidden className="hero-cover hero-vignette pointer-events-none absolute inset-x-0 top-0 -z-10 h-[48rem] [mask-image:linear-gradient(black,transparent)]" />
       <div className={chatOpen ? 'xl:pr-[24.5rem]' : ''}>
-        <main className="relative mx-auto max-w-7xl px-4 pb-28 pt-36 sm:px-8">
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_15%_0%,rgba(56,111,89,0.29),transparent_65%)]" />
-          <section className="relative mb-8 grid items-end gap-5 lg:grid-cols-[1fr_minmax(15rem,18rem)]">
+        <main className="relative mx-auto max-w-6xl px-4 pb-28 pt-36 sm:px-8 lg:pt-32">
+          <section className="relative mb-8 grid items-center gap-6 lg:grid-cols-[1fr_minmax(18rem,21rem)]">
             <div>
-              <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">{tr('本地 AI 工作台', 'Local AI Studio')}</h1>
+              <div aria-hidden className="mb-5 h-1.5 w-16 rounded-full bg-white" />
+              <h1 className="text-4xl font-black tracking-tight sm:text-6xl xl:text-7xl">{tr('本地 AI 工作台', 'Local AI Studio')}</h1>
               <p className="mt-4 max-w-xl text-sm leading-7 text-white/65">{tr('创作图片和视频。让局域网 GPU 分担任务，在同一处回看和对比结果。', 'Create images and video. Let your private GPU nodes share the work and compare the results here.')}</p>
             </div>
-            <div className="border border-emerald-200/15 bg-[#0e1813] p-4">
+            <div className="rounded-[1.6rem] border border-white/15 bg-black/45 p-5 backdrop-blur-xl">
               {!code ? (
                 <>
-                  <a href={workerUrl + '/'} target="_blank" rel="noreferrer" className="text-sm text-emerald-200 underline underline-offset-4">{tr('打开本机配对页', 'Open local pairing')}</a>
+                  <a href={workerUrl + '/'} target="_blank" rel="noreferrer" className="text-sm text-white underline underline-offset-4">{tr('打开本机配对页', 'Open local pairing')}</a>
+                  <details className="mt-2 text-xs leading-5 text-white/65">
+                    <summary className="cursor-pointer">{tr('如何连接我的显卡？', 'How do I connect my GPU?')}</summary>
+                    <p>{tr('在主机的项目目录执行以下命令，再打开上方配对页获取配对码。', 'From the project folder on the host, run this command and open the pairing page above.')}</p>
+                    <code className="block break-all py-1 text-white">pwsh -File scripts/ai-studio/start.ps1</code>
+                  </details>
                   <form onSubmit={connect} className="mt-3 flex flex-wrap gap-2">
                     <input aria-label={tr('本机配对码', 'Local pairing code')} autoComplete="off" type="password" value={draftCode} onChange={e => setDraftCode(e.target.value)} placeholder={tr('本机配对码', 'Local pairing code')} maxLength={64} className="min-w-[9rem] flex-1 border border-white/15 bg-black/25 px-3 py-2 text-sm" />
-                    <button type="submit" disabled={!draftCode.trim() || connecting} className="border border-emerald-200/30 px-3 py-2 text-sm text-emerald-100 disabled:opacity-50">{tr('连接', 'Connect')}</button>
+                    <button type="submit" disabled={!draftCode.trim() || connecting} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">{connecting ? tr('连接中', 'Pairing') : tr('连接', 'Connect')}</button>
                   </form>
                 </>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span className="text-emerald-200">{tr('主机已连接', 'Host connected')}</span>
+                    <span className="text-white">{health ? tr('主机已连接', 'Host connected') : tr('主机离线，正在重连…', 'Offline. Reconnecting…')}</span>
                     <button type="button" onClick={disconnect} disabled={submitting} className="text-xs text-white/55 underline underline-offset-4">{tr('断开', 'Disconnect')}</button>
                   </div>
                   <p className="mt-2 text-xs text-white/65">{health?.gpu?.name || tr('主机 GPU 未就绪', 'Host GPU unavailable')}</p>
@@ -203,29 +219,29 @@ export default function Studio() {
                   {nodes.length > 0 && <ul className="mt-2 space-y-1 text-xs text-white/60">
                     {nodes.map(node => <li key={node.id} className="break-words">{node.name} · {node.gpu || tr('无 GPU', 'No GPU')} · {node.busy ? tr('工作中', 'Busy') : node.ready.image || node.ready.video ? tr('就绪', 'Ready') : tr('模型未就绪', 'Models unavailable')}</li>)}
                   </ul>}
-                  {health?.pool && <a href={workerUrl + '/'} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-emerald-200 underline underline-offset-4">{tr('查看节点邀请码', 'Get GPU node invitation')}</a>}
+                  {health?.pool && <a href={workerUrl + '/'} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-white underline underline-offset-4">{tr('查看节点邀请码', 'Get GPU node invitation')}</a>}
                 </>
               )}
             </div>
           </section>
 
-          <section id="studio-create" className="relative scroll-mt-36 border border-white/15">
-            <div className="grid grid-cols-2 border-b border-white/15" aria-label={tr('生成模式', 'Generation modes')}>
+          <section id="studio-create" className="relative scroll-mt-36 rounded-[2rem] border border-white/15 bg-white/[0.055] p-4 shadow-2xl backdrop-blur-xl sm:p-7">
+            <div className="grid w-fit max-w-full grid-cols-2 rounded-full border border-white/10 bg-black/50 p-1" aria-label={tr('生成模式', 'Generation modes')}>
               {(['image', 'video'] as const).map(kind => (
                 <button key={kind} type="button" aria-pressed={mode === kind} onClick={() => setMode(kind)}
-                  className={'border-b-2 px-4 py-4 text-left font-semibold ' + (mode === kind ? 'border-emerald-300 bg-[#183126]' : 'border-transparent bg-[#111915] text-white/65 hover:bg-[#18241c]')}>
+                  className={'rounded-full px-3 py-2 text-sm font-semibold sm:px-6 ' + (mode === kind ? 'bg-white text-black' : 'text-white/65 hover:text-white')}>
                   {modeLabels[kind]}
                 </button>
               ))}
             </div>
-            <form onSubmit={generate} className="space-y-4 bg-[#111915] p-4 sm:p-6">
+            <form onSubmit={generate} className="mt-6 space-y-5">
               <div className="flex justify-between gap-3 text-xs text-white/55">
                 <span>{health?.modes[mode].model || tr('本地渲染', 'Local rendering')}</span>
-                {health && <span className={health.modes[mode].ready ? 'text-emerald-200' : 'text-amber-200'}>{health.modes[mode].ready ? tr('可提交', 'Ready') : tr('没有就绪节点', 'No ready node')}</span>}
+                {health && <span className={health.modes[mode].ready ? 'text-white' : 'text-amber-200'}>{health.modes[mode].ready ? tr('可提交', 'Ready') : tr('没有就绪节点', 'No ready node')}</span>}
               </div>
               {mode === 'video' && <label className="block border border-dashed border-white/20 p-3 text-sm">
                 <span className="mb-2 block">{inputName || tr('首帧图片（PNG 或 JPEG，最大 8 MB）', 'First frame (PNG or JPEG, up to 8 MB)')}</span>
-                <input type="file" accept="image/png,image/jpeg" onChange={e => selectFile(e.target.files?.[0])} className="block w-full text-xs text-white/65 file:mr-2 file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" />
+                <input type="file" accept="image/png,image/jpeg" onChange={e => selectFile(e.target.files?.[0])} className="block w-full text-xs text-white/65 file:rounded-full file:mr-2 file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" />
               </label>}
               <label className="block text-sm">
                 {mode === 'image' ? tr('描述画面', 'Describe the scene') : tr('描述镜头和动作', 'Describe camera and motion')}
@@ -237,17 +253,17 @@ export default function Studio() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <label className="flex items-center gap-3 text-sm">
                   {tr('画面比例', 'Frame shape')}
-                  <select value={aspect} onChange={e => setAspect(e.target.value as Aspect)} className="border border-white/20 bg-[#111915] px-3 py-2">
+                  <select value={aspect} onChange={e => setAspect(e.target.value as Aspect)} className="border border-white/20 bg-neutral-900 px-3 py-2">
                     {(['square', 'landscape', 'portrait'] as const).map(ratio => <option key={ratio} value={ratio}>{aspects[lang][ratio]}</option>)}
                   </select>
                 </label>
                 <button type="submit" disabled={submitting || !health?.modes[mode].ready || !prompts[mode].trim() || (mode === 'video' && !input)}
-                  className="bg-emerald-200 px-5 py-3 text-sm font-semibold text-[#092116] hover:bg-emerald-100 disabled:bg-[#283c33] disabled:text-white/55">
+                  className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-black hover:bg-neutral-200 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/60">
                   {submitting ? tr('提交中…', 'Submitting…') : tr('提交生成任务', 'Queue generation')}
                 </button>
               </div>
               {error && <p role="alert" className="border-l-2 border-amber-200 pl-3 text-sm text-amber-100">{error}</p>}
-              {active.length > 0 && <ul className="space-y-1 border-t border-white/10 pt-3 text-sm text-emerald-100/80" aria-live="polite">
+              {active.length > 0 && <ul className="space-y-1 border-t border-white/10 pt-3 text-sm text-white/80" aria-live="polite">
                 {active.map(job => <li key={job.id}>{modeLabels[job.kind]} · {job.state === 'running' ? tr('生成中', 'Rendering') : tr('排队中', 'Queued')}{job.node ? ' · ' + job.node : ''}</li>)}
               </ul>}
             </form>
@@ -255,35 +271,35 @@ export default function Studio() {
 
           <section id="studio-preview" className="relative mt-8 scroll-mt-36 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-semibold">{selected.length === 2 ? tr('作品对比', 'Compare outputs') : tr('作品预览', 'Output preview')}</h2>
+              <h2 className="text-2xl font-bold tracking-tight">{selected.length === 2 ? tr('作品对比', 'Compare outputs') : tr('作品预览', 'Output preview')}</h2>
               {selected.length > 0 && <button type="button" onClick={() => setSelected([])} className="text-xs text-white/60 underline underline-offset-4">{tr('清空选择', 'Clear selection')}</button>}
             </div>
             {media.length && code ? (
               <div className={'grid gap-3 ' + (media.length === 2 ? 'md:grid-cols-2' : '')}>
                 {media.map(item => <StudioArtifact key={item.id} code={code} item={item} lang={lang} onAnimate={animate} />)}
               </div>
-            ) : <p className="border border-dashed border-white/15 bg-white/[0.025] p-5 text-sm text-white/50">{tr('从历史中选作品，或者先生成一张图片。', 'Select an output from history, or generate one to start.')}</p>}
+            ) : <p className="rounded-[1.6rem] border border-dashed border-white/15 bg-white/[0.025] px-5 py-10 text-center text-sm text-white/50">{tr('从历史中选作品，或者先生成一张图片。', 'Select an output from history, or generate one to start.')}</p>}
           </section>
 
           <section className="relative mt-9 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-              <h2 className="text-xl font-semibold">{tr('生成历史', 'Generation history')}{code ? ' · ' + total : ''}</h2>
+              <h2 className="text-2xl font-bold tracking-tight">{tr('生成历史', 'Generation history')}{code ? ' · ' + total : ''}</h2>
               <p className="mt-2 text-sm text-white/55">{tr('记录保存在主机。选两项可并排看图或播放视频。', 'Results stay on the host. Select two items to view or play side by side.')}</p>
               </div>
-              {selected.length > 0 && <a href="#studio-preview" className="border border-emerald-200/25 px-3 py-2 text-xs text-emerald-200">{tr('查看已选', 'View selected')} {selected.length}/2</a>}
+              {selected.length > 0 && <a href="#studio-preview" className="rounded-full border border-white/25 px-3 py-2 text-xs text-white">{tr('查看已选', 'View selected')} {selected.length}/2</a>}
             </div>
             {(!entries.length || !code) && <p className="text-sm text-white/45">{loadingHistory && code ? tr('正在加载…', 'Loading…') : code ? tr('还没有作品。', 'No outputs yet.') : tr('连接主机后查看记录。', 'Connect the host to view history.')}</p>}
             <div className="grid gap-2 md:grid-cols-2">
               {code && entries.map(item => {
                 const checked = selected.some(x => x.id === item.id)
                 return (
-                  <div key={item.id} className={'flex min-w-0 items-stretch border bg-[#101a14] ' + (checked ? 'border-emerald-200/45' : 'border-white/12')}>
+                  <div key={item.id} className={'flex min-w-0 items-stretch overflow-hidden rounded-2xl border bg-white/[0.04] ' + (checked ? 'border-white/45' : 'border-white/12')}>
                     <button type="button" onClick={() => setSelected([item])} className="min-w-0 flex-1 p-3 text-left hover:bg-white/[0.04]">
                       <span className="block text-xs text-white/55">{modeLabels[item.kind]} · {new Date(item.completedAt).toLocaleString(zh ? 'zh-CN' : 'en-US')}</span>
                       <span className="mt-1 block truncate text-sm">{item.prompt}</span>
                     </button>
-                    <button type="button" aria-pressed={checked} onClick={() => toggleCompare(item)} className="shrink-0 border-l border-white/10 px-3 text-xs text-emerald-200">
+                    <button type="button" aria-pressed={checked} onClick={() => toggleCompare(item)} className="shrink-0 border-l border-white/10 px-3 text-xs text-white">
                       {checked ? tr('已选', 'Selected') : tr('对比', 'Compare')}
                     </button>
                   </div>
