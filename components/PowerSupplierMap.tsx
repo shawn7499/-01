@@ -47,6 +47,7 @@ type Props = {
   selection: SupplierMapSelection | null
   pins: (SupplierMapSelection & { site: NonNullable<SupplierMapSelection['site']> })[]
   onLocate: (selection: SupplierMapSelection) => void
+  onInquire: (supplier: SupplierMapSelection['name']) => void
   onClear: () => void
 }
 
@@ -122,7 +123,7 @@ export function supplierAddressUrl(address: string, city: Place) {
   return 'https://uri.amap.com/search?' + params
 }
 
-export default function PowerSupplierMap({ lang, city, counts, onSelect, selection, pins, onLocate, onClear }: Props) {
+export default function PowerSupplierMap({ lang, city, counts, onSelect, selection, pins, onLocate, onInquire, onClear }: Props) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
   const host = useRef<HTMLDivElement>(null)
@@ -319,6 +320,9 @@ export default function PowerSupplierMap({ lang, city, counts, onSelect, selecti
             <a href={supplierAddressUrl(selection.site.address.zh, selection.place)} target="_blank" rel="noreferrer">{tr('在高德查此地址', 'Open address in Amap')} ↗</a>
           </span>}
         </div>
+        <button type="button" aria-haspopup="dialog" onClick={() => onInquire(selection.name)}>
+          {tr('委托 Shawn 代联 · 付费', 'Hire Shawn to contact this supplier')}
+        </button>
         <button type="button" onClick={onClear}>{tr('返回厂商分布', 'Back to suppliers')}</button>
       </div>}
       <div className={styles.mapCanvas}>

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import SiteHeader from '@/components/SiteHeader'
 import ProjectMark from '@/components/ProjectMark'
 import useSiteLanguage from '@/components/useSiteLanguage'
+import { contactEmail } from '@/lib/contact'
 import { incubatingHomeCopy, incubatingProjects } from '@/lib/incubating-projects'
 import { translations } from '@/lib/translations'
 import styles from './home.module.css'
@@ -20,7 +21,7 @@ export default function Home() {
   const contactItems = [
     { name: 'X', link: 'https://x.com/shawnwick960' },
     { name: 'Telegram', link: 'https://t.me/shawick' },
-    { name: 'Email', link: 'mailto:shawnwick7499@gmail.com' },
+    { name: 'Email', link: 'mailto:' + contactEmail },
     { name: 'GitHub', link: 'https://github.com/shawn7499' },
     { name: 'WeChat', wechat: 'shawnwick' },
   ]
@@ -152,7 +153,7 @@ export default function Home() {
             <h2>{t.contact.title}</h2>
             <p>{t.contact.description}</p>
             <div className={styles.actions}>
-              <a href="mailto:shawnwick7499@gmail.com" className={styles.primary}>{t.contact.message} ↗</a>
+              <a href={'mailto:' + contactEmail} className={styles.primary}>{t.contact.message} ↗</a>
             </div>
             <div className={styles.links}>
               {contactItems.map(item => item.link ?

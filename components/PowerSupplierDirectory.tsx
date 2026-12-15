@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import useSiteLanguage from '@/components/useSiteLanguage'
 import SiteHeader from '@/components/SiteHeader'
+import SupplierInquiry from './SupplierInquiry'
+import { contactEmail } from '@/lib/contact'
 import { exportLines, exportSources, exportYears } from '@/lib/china-export-reference'
 import { comtradeSource, exportTop50, top50Report } from '@/lib/china-export-top50'
 import { categories, factorySuppliers, filters, findFactorySuppliers, industries, places, type Industry, type Place, type ProductCategory } from '@/lib/factory-suppliers'
@@ -52,6 +54,7 @@ export default function PowerSupplierDirectory() {
   const [contactFilter, setContactFilter] = useState<ContactFilter>('all')
   const [evidenceFilter, setEvidenceFilter] = useState<EvidenceFilter>('all')
   const [mapSelection, setMapSelection] = useState<SupplierMapSelection | null>(null)
+  const [inquiry, setInquiry] = useState<{ supplier?: SupplierMapSelection['name'] } | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const mapHeading = useRef<HTMLHeadingElement>(null)
@@ -88,7 +91,7 @@ export default function PowerSupplierDirectory() {
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return
-      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, select, textarea'))) return
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, select, textarea, dialog'))) return
       event.preventDefault()
       search.current?.focus()
     }
@@ -169,14 +172,23 @@ export default function PowerSupplierDirectory() {
             <path className={styles.trace} d="M0 95C150 205 210 -48 350 57S520 -25 662 48Q720 87 780 61" />
           </svg>
           <div>
-            <p className={styles.kicker}><span aria-hidden="true" />{tr('供应链目录', 'Sourcing directory')}<i aria-hidden="true" />CN</p>
+            <p className={styles.kicker}><span aria-hidden="true" />{tr('免费厂商目录', 'Free supplier directory')}<i aria-hidden="true" />CN</p>
             <h1>{tr('中国制造厂商地图', 'China Manufacturing Map')}</h1>
-            <p className={styles.lead}>{tr('按行业、产品和城市查找制造商、零部件供应商和代工合作伙伴。', 'Find manufacturers, component suppliers, and contract manufacturing partners by industry, product, or city.')}</p>
+            <div className={styles.metrics}>
+              <div><strong>{factorySuppliers.length.toLocaleString('en-US')}</strong><span>{tr('收录厂商', 'Manufacturers')}</span></div>
+              <div><strong>{allCities}</strong><span>{tr('已覆盖城市', 'Cities')}</span></div>
+            </div>
           </div>
-          <div className={styles.metrics}>
-            <div><strong>{factorySuppliers.length.toLocaleString('en-US')}</strong><span>{tr('收录厂商', 'Manufacturers')}</span></div>
-            <div><strong>{allCities}</strong><span>{tr('已覆盖城市', 'Cities')}</span></div>
-          </div>
+          <aside className={styles.assistance}>
+            <p>{tr('自行联系免费，也可付费委托 Shawn 用中文向厂商询价、确认起订量和交期。',
+              'Contact suppliers directly for free, or hire Shawn to ask about prices, minimum orders and lead times in Chinese.')}</p>
+            <div>
+              <button type="button" aria-haspopup="dialog" onClick={() => setInquiry({})}>
+                {tr('委托代联 · 询价', 'Get a service quote')} <PowerSupplierIcon name="external" />
+              </button>
+              <a href={'mailto:' + contactEmail}><PowerSupplierIcon name="contact" />{contactEmail}</a>
+            </div>
+          </aside>
         </header>
 
         <div className={styles.controls} role="search">
@@ -253,6 +265,7 @@ export default function PowerSupplierDirectory() {
               <a className={styles.rankJump} href="#top-exports" onClick={() => { if (rankPanel.current) rankPanel.current.open = true }}>{tr('出口前 50', 'Top 50 exports')}</a>
             </div>
             <PowerSupplierMap lang={lang} city={city} counts={cityCounts} selection={mapSelection} pins={pins}
+              onInquire={supplier => setInquiry({ supplier })}
               onLocate={setMapSelection} onClear={() => setMapSelection(null)} onSelect={id => changeCity(city === id ? 'all' : id)} />
             <a className={styles.jump} href="#listing-heading">{resultsLink} <PowerSupplierIcon name="down" /></a>
           </section>
@@ -314,7 +327,7 @@ export default function PowerSupplierDirectory() {
                       {site && !streetAddress && !approximate && site.address.zh !== supplier.address.zh && <div>
                         <dt>{addressLabels[supplier.addressType][lang]}</dt><dd>{supplier.address[lang]}</dd>
                       </div>}
-                      <div><dt><PowerSupplierIcon name="contact" />{contactLabels[type][lang]}</dt><dd>
+                      <div><dt><PowerSupplierIcon name="contact" />{type !== 'unlisted' && tr('免费直联 · ', 'Free direct contact · ')}{contactLabels[type][lang]}</dt><dd>
                         {phone && (phone.startsWith('400') && !zh
                           ? <span>{phone} (China hotline)</span>
                           : <a href={'tel:' + phone.replace(/[\s-]/g, '')}>{phone}</a>)}
@@ -323,6 +336,13 @@ export default function PowerSupplierDirectory() {
                         {type === 'unlisted' && <span>{tr('未核实公开业务联系方式', 'No public business contact verified')}</span>}
                       </dd></div>
                     </dl>
+                    <button type="button" className={styles.outreach} aria-haspopup="dialog"
+                      aria-label={tr('委托 Shawn 代联（付费）', 'Hire Shawn to contact this supplier') + ': ' + supplier.name[lang]}
+                      onClick={() => setInquiry({ supplier: supplier.name })}>
+                      <PowerSupplierIcon name="contact" />
+                      {tr('委托 Shawn 代联', 'Ask Shawn to reach out')}
+                      <span>{tr('付费', 'Paid')}</span>
+                    </button>
                     {destination && <div className={styles.tradeData}>
                       <strong>{tr('该时段出口量第一', 'Top export destination')} · {destination.country[lang]}</strong>
                       <span>{destination.product[lang]} · {destination.period[lang]} · {destination.volume[lang]}</span>
@@ -387,6 +407,7 @@ export default function PowerSupplierDirectory() {
           <p>{tr('街道地址包含企业公开登记地址，不代表生产厂址。仅公示厂区或项目坐标的记录可在站内单独定位。', 'Street results include published registration addresses, not necessarily plants. Only records with published site coordinates can be pinned.')}</p>
           <p>{tr('未标注出口国的企业没有可核对的同口径排名。连线仅表示出口目的国，不是物流路线。', 'No country is shown where comparable export rankings are unavailable. Links indicate destination countries, not shipping routes.')}</p>
         </footer>
+        {inquiry && <SupplierInquiry lang={lang} supplier={inquiry.supplier} onClose={() => setInquiry(null)} />}
       </main>
     </div>
   )
