@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
 
+import { useNewsFeed } from './useNewsFeed'
+import useSiteLanguage from '@/components/useSiteLanguage'
 import SiteHeader from '@/components/SiteHeader'
 
 interface NewsArticle {
@@ -22,7 +23,6 @@ interface TranslationCacheEntry {
   translatedDescription?: string
 }
 
-type Lang = 'en' | 'zh'
 
 const PAGE_SIZE = 100
 const MAX_PAGES = 10
@@ -40,7 +40,7 @@ const translations = {
     rangeJoin: '-',
     of: 'of',
     filtered: 'filtered articles',
-    cachedPool: 'from a 1,000-item cache pool',
+    cachedPool: 'Cached:',
     page: 'Page',
     prev: 'Prev',
     next: 'Next',
@@ -78,7 +78,7 @@ const translations = {
     rangeJoin: '-',
     of: '/',
     filtered: '条筛选结果',
-    cachedPool: '来自 1000 条缓存池',
+    cachedPool: '已缓存：',
     page: '第',
     prev: '上一页',
     next: '下一页',
@@ -107,145 +107,86 @@ const translations = {
   },
 } as const
 
-const categories = ['All', 'Bitcoin', 'Ethereum', 'DeFi', 'NFT', 'Regulation', 'General']
-const sources = ['All', 'Odaily', 'BlockBeats', 'CoinDesk', 'Foresight News', 'PANews']
+type NewsPageData = { articles: NewsArticle[]; total: number; cachedTotal: number; sources?: string[] }
+const emptyArticles: NewsArticle[] = []
+
+function useTranslations(articles: NewsArticle[], enabled: boolean) {
+  const cache = useRef(new Map<string, TranslationCacheEntry>())
+  const [translated, setTranslated] = useState<Record<string, TranslationCacheEntry>>({})
+
+  useEffect(() => {
+    if (!enabled || !articles.length) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const queue = articles.filter(article => !cache.current.has(article.id) && !article.translatedTitle)
+    setTranslated(Object.fromEntries(articles.map(article => [article.id, cache.current.get(article.id) || {}])))
+
+    async function translate(text: string) {
+      if (!text || /[\u3400-\u9fff]/.test(text) || !/[a-z]/i.test(text)) return text
+      const response = await fetch('/api/translate', {
+        method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, targetLang: 'zh-CN' }),
+      })
+      if (!response.ok) throw new Error('Translation unavailable')
+      return (await response.json()).translated || text
+    }
+
+    // A full page can contain 100 articles. Keep the original text visible as translations arrive.
+    async function worker() {
+      while (!signal.aborted && queue.length) {
+        const article = queue.shift()!
+        try {
+          const translatedTitle = await translate(article.title)
+          const translatedDescription = await translate(article.description)
+          if (signal.aborted) return
+          const entry = { translatedTitle, translatedDescription }
+          cache.current.set(article.id, entry)
+          if (cache.current.size > PAGE_SIZE * MAX_PAGES) cache.current.delete(cache.current.keys().next().value!)
+          if (translatedTitle !== article.title || translatedDescription !== article.description) {
+            setTranslated(prev => ({ ...prev, [article.id]: entry }))
+          }
+        } catch { /* An unavailable translator must not block reading the feed. */ }
+      }
+    }
+    for (let i = 0; i < 3; i++) void worker()
+    return () => controller.abort()
+  }, [articles, enabled])
+
+  return translated
+}
 
 export default function NewsPage() {
-  const [lang, setLang] = useState<Lang>('zh')
-  const [articles, setArticles] = useState<NewsArticle[]>([])
-  const [translationCache, setTranslationCache] = useState<Record<string, TranslationCacheEntry>>({})
-  const [loading, setLoading] = useState(true)
-  const [selectedCategory, setSelectedCategory] = useState<string>('All')
-  const [selectedSource, setSelectedSource] = useState<string>('All')
+  const [lang, changeLanguage] = useSiteLanguage()
+  const [selectedCategory, setSelectedCategory] = useState('All')
+  const [selectedSource, setSelectedSource] = useState('All')
   const [currentPage, setCurrentPage] = useState(1)
-  const [totalArticles, setTotalArticles] = useState(0)
-  const [cachedTotal, setCachedTotal] = useState(0)
-
   const t = translations[lang]
-  const totalPages = Math.max(1, Math.min(MAX_PAGES, Math.ceil(totalArticles / PAGE_SIZE) || 1))
+  const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String((currentPage - 1) * PAGE_SIZE) })
+  if (selectedCategory !== 'All') params.set('category', selectedCategory)
+  if (selectedSource !== 'All') params.set('source', selectedSource)
+  const { data, loading, failed, refresh } = useNewsFeed<NewsPageData>('/api/news?' + params)
+  const articles = data?.articles ?? emptyArticles
+  const sourceOffline = selectedSource !== 'All' && data?.sources && !data.sources.includes(selectedSource)
+  const translated = useTranslations(articles, lang === 'zh')
+  const totalArticles = data?.total ?? 0
+  const totalPages = Math.max(1, Math.min(MAX_PAGES, Math.ceil(totalArticles / PAGE_SIZE)))
   const visibleStart = totalArticles === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1
   const visibleEnd = Math.min(currentPage * PAGE_SIZE, totalArticles)
-  const untranslatedFingerprint = useMemo(
-    () =>
-      articles
-        .filter((article) => !article.translatedTitle)
-        .map((article) => article.id)
-        .join('|'),
-    [articles]
-  )
 
   useEffect(() => {
-    void fetchNews(currentPage)
-    const interval = window.setInterval(() => {
-      void fetchNews(currentPage)
-    }, 60000)
-
-    return () => window.clearInterval(interval)
-  }, [selectedCategory, selectedSource, currentPage])
-
-  useEffect(() => {
-    if (lang === 'zh' && untranslatedFingerprint) {
-      void translateArticles()
-    }
-  }, [lang, untranslatedFingerprint])
-
-  function applyTranslationCache(nextArticles: NewsArticle[]) {
-    return nextArticles.map((article) => {
-      const cached = translationCache[article.id]
-      if (!cached) {
-        return article
-      }
-
-      return {
-        ...article,
-        translatedTitle: cached.translatedTitle ?? article.translatedTitle,
-        translatedDescription: cached.translatedDescription ?? article.translatedDescription,
-      }
-    })
-  }
-
-  async function fetchNews(page: number) {
-    try {
-      setLoading(true)
-
-      const offset = (page - 1) * PAGE_SIZE
-      let url = `/api/news?limit=${PAGE_SIZE}&offset=${offset}`
-      if (selectedCategory !== 'All') {
-        url += `&category=${selectedCategory}`
-      }
-      if (selectedSource !== 'All') {
-        url += `&source=${selectedSource}`
-      }
-
-      const response = await fetch(url, { cache: 'no-store' })
-      const data = await response.json()
-      setArticles(applyTranslationCache(data.articles || []))
-      setTotalArticles(data.total || 0)
-      setCachedTotal(data.cachedTotal || 0)
-    } catch (error) {
-      console.error('Failed to fetch news:', error)
-      setArticles([])
-      setTotalArticles(0)
-      setCachedTotal(0)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  async function translateArticles() {
-    const translatedArticles = await Promise.all(
-      articles.map(async (article) => {
-        if (article.translatedTitle) return article
-
-        try {
-          const titleRes = await fetch('/api/translate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: article.title, targetLang: 'zh-CN' }),
-          })
-          const titleData = await titleRes.json()
-
-          let descData: { translated?: string } | null = null
-          if (article.description) {
-            const descRes = await fetch('/api/translate', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text: article.description, targetLang: 'zh-CN' }),
-            })
-            descData = await descRes.json()
-          }
-
-          const translatedArticle = {
-            ...article,
-            translatedTitle: titleData.translated,
-            translatedDescription: descData?.translated,
-          }
-
-          setTranslationCache((current) => ({
-            ...current,
-            [article.id]: {
-              translatedTitle: translatedArticle.translatedTitle,
-              translatedDescription: translatedArticle.translatedDescription,
-            },
-          }))
-
-          return translatedArticle
-        } catch (error) {
-          console.error('Translation failed:', error)
-          return article
-        }
-      })
-    )
-
-    setArticles(translatedArticles)
-  }
+    if (data && currentPage > totalPages) setCurrentPage(totalPages)
+  }, [data, currentPage, totalPages])
 
   function resetFilters(nextCategory: string, nextSource: string) {
+    if (nextCategory === selectedCategory && nextSource === selectedSource) return
     setSelectedCategory(nextCategory)
     setSelectedSource(nextSource)
     setCurrentPage(1)
-    setArticles([])
-    setTotalArticles(0)
+  }
+
+  function goToPage(page: number) {
+    setCurrentPage(page)
+    document.getElementById('news-filters')?.scrollIntoView()
   }
 
   function formatDate(dateString: string) {
@@ -283,119 +224,92 @@ export default function NewsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      <SiteHeader lang={lang} onLanguageChange={setLang} active="news" />
+    <div className="page-shell">
+      <SiteHeader lang={lang} onLanguageChange={changeLanguage} active="news" />
 
-      <main className="mx-auto max-w-7xl px-4 pb-12 pt-28 sm:px-6 lg:px-8 lg:pt-32">
-        <section className="mb-8 rounded-[2rem] border border-white/10 bg-[radial-gradient(circle_at_top_left,rgba(34,211,238,0.16),transparent_35%),radial-gradient(circle_at_75%_20%,rgba(168,85,247,0.12),transparent_30%),rgba(255,255,255,0.03)] p-6 sm:p-8">
-          <h1 className="text-4xl font-black sm:text-6xl">{t.title}</h1>
-          <p className="mt-4 max-w-3xl text-sm leading-7 text-white/72 sm:text-base">
-            {t.subtitle}
-          </p>
+      <main className="page-content">
+        <section className="news-intro">
+          <div>
+            <p className="section-kicker">News</p>
+            <h1 className="page-title">{t.title}</h1>
+            <p className="page-lead">{t.subtitle}</p>
+          </div>
+          <aside>
+            <p className="text-xs tracking-widest text-teal-200">{t.signalBadge}</p>
+            <h2 className="mt-2 text-xl font-semibold">{t.signalTitle}</h2>
+            <p className="my-2 text-sm leading-6 text-slate-300">{t.signalDescription}</p>
+            <a href="/news/signals" className="text-sm font-semibold text-teal-200 hover:text-white">{t.signalCta} ↗</a>
+          </aside>
         </section>
 
-        <section className="mb-8 overflow-hidden rounded-[2rem] border border-cyan-400/20 bg-[radial-gradient(circle_at_top_left,rgba(34,211,238,0.16),transparent_35%),radial-gradient(circle_at_75%_20%,rgba(168,85,247,0.12),transparent_30%),rgba(255,255,255,0.03)] p-6">
-          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-            <div className="max-w-3xl">
-              <p className="text-xs uppercase tracking-[0.35em] text-cyan-200/80">
-                {t.signalBadge}
-              </p>
-              <h2 className="mt-3 text-2xl font-black sm:text-3xl">{t.signalTitle}</h2>
-              <p className="mt-3 text-sm leading-6 text-gray-300 sm:text-base">
-                {t.signalDescription}
-              </p>
+        <div id="news-filters" className="news-filters">
+          {[
+            { title: t.category, value: selectedCategory, options: t.categories,
+              change: (value: string) => resetFilters(value, selectedSource) },
+            { title: t.source, value: selectedSource, options: t.sources,
+              change: (value: string) => resetFilters(selectedCategory, value) },
+          ].map(({ title, value, options, change }) => (
+            <div key={title} className="news-filter">
+              <label>
+                {title}
+                <select value={value} onChange={event => change(event.target.value)}>
+                  {Object.entries(options).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+              <div role="group" aria-label={title}>
+                {Object.entries(options).map(([key, label]) => (
+                  <button key={key} aria-pressed={value === key} onClick={() => change(key)}>{label}</button>
+                ))}
+              </div>
             </div>
-            <a
-              href="/news/signals"
-              className="inline-flex items-center justify-center rounded-full border border-white/15 bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-gray-200"
-            >
-              {t.signalCta}
-            </a>
-          </div>
-        </section>
-
-        <div className="mb-8 space-y-4">
-          <p className="text-sm text-white/55">
-            {t.showing} {visibleStart}
-            {t.rangeJoin}
-            {visibleEnd} {t.of} {totalArticles} {t.filtered} · {cachedTotal} {t.cachedPool}
-          </p>
-
-          <div>
-            <h3 className="mb-2 text-sm text-gray-400">{t.category}</h3>
-            <div className="flex flex-wrap gap-2">
-              {categories.map((category) => (
-                <button
-                  key={category}
-                  onClick={() => resetFilters(category, selectedSource)}
-                  className={`rounded-full border px-4 py-2 text-sm transition ${
-                    selectedCategory === category
-                      ? 'border-white bg-white text-black'
-                      : 'border-white/20 bg-transparent text-white hover:border-white/40'
-                  }`}
-                >
-                  {t.categories[category as keyof typeof t.categories]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <h3 className="mb-2 text-sm text-gray-400">{t.source}</h3>
-            <div className="flex flex-wrap gap-2">
-              {sources.map((source) => (
-                <button
-                  key={source}
-                  onClick={() => resetFilters(selectedCategory, source)}
-                  className={`rounded-full border px-4 py-2 text-sm transition ${
-                    selectedSource === source
-                      ? 'border-white bg-white text-black'
-                      : 'border-white/20 bg-transparent text-white hover:border-white/40'
-                  }`}
-                >
-                  {t.sources[source as keyof typeof t.sources]}
-                </button>
-              ))}
-            </div>
-          </div>
+          ))}
         </div>
+        {data && <p className="mb-4 text-sm text-slate-400" aria-live="polite">
+          {t.showing} {visibleStart}{t.rangeJoin}{visibleEnd} {t.of} {totalArticles} {t.filtered}
+          <span className="ml-3">{t.cachedPool} {data.cachedTotal}</span>
+          {data.sources && selectedSource === 'All' && (
+            <span className="ml-3 inline-block">
+              {lang === 'zh' ? '本轮来源：' : 'Feeds received: '}{data.sources.join(' / ') || (lang === 'zh' ? '仅缓存' : 'Cache only')}
+            </span>
+          )}
+        </p>}
+        {sourceOffline && <p role="status" className="mb-4 text-sm text-amber-200">
+          {selectedSource}{lang === 'zh' ? ' 本轮未返回数据，仅显示已有缓存。' : ' did not respond with articles. Showing cached results only.'}
+        </p>}
+        {failed && <div className="feed-error" role="alert">
+          {lang === 'zh' ? '新闻更新失败，请稍后重试。' : 'Unable to refresh the news feed.'}
+          <button onClick={refresh} disabled={loading}>{lang === 'zh' ? '重试' : 'Retry'}</button>
+        </div>}
 
-        {loading ? (
+        {!data && loading ? (
           <div className="py-12 text-center">
             <div className="inline-block h-12 w-12 animate-spin rounded-full border-b-2 border-t-2 border-white" />
             <p className="mt-4 text-gray-400">{t.loading}</p>
           </div>
-        ) : articles.length === 0 ? (
+        ) : failed && !data ? null : articles.length === 0 ? (
           <div className="py-12 text-center">
             <p className="text-gray-400">{t.noNews}</p>
           </div>
         ) : (
           <>
-            <div className="space-y-4">
-              {articles.map((article, index) => (
-                <motion.a
+            <div className="news-list">
+              {articles.map(article => (
+                <a
                   key={article.id}
                   href={article.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(index * 0.02, 0.12) }}
-                  className="block rounded-[1.75rem] border border-white/10 bg-white/[0.03] p-6 transition-all hover:bg-white/[0.05]"
+                  className="group block"
                 >
                   <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <h2 className="mb-2 text-xl font-semibold transition-colors group-hover:text-gray-300">
-                        {lang === 'zh' && article.translatedTitle
-                          ? article.translatedTitle
-                          : article.title}
+                    <div className="min-w-0 flex-1">
+                      <h2 className="mb-2 text-lg font-semibold leading-snug transition-colors group-hover:text-teal-100 sm:text-xl">
+                        {lang === 'zh' ? translated[article.id]?.translatedTitle || article.translatedTitle || article.title : article.title}
                       </h2>
 
                       {article.description ? (
-                        <p className="mb-3 line-clamp-2 text-sm text-gray-400">
-                          {lang === 'zh' && article.translatedDescription
-                            ? article.translatedDescription
-                            : article.description}
+                        <p className="mb-3 line-clamp-2 text-sm leading-6 text-slate-400">
+                          {lang === 'zh' ? translated[article.id]?.translatedDescription || article.translatedDescription || article.description : article.description}
                         </p>
                       ) : null}
 
@@ -403,10 +317,10 @@ export default function NewsPage() {
                         <span className={`rounded-full border px-2.5 py-1 ${getCategoryColor(article.category)}`}>
                           {t.categories[article.category as keyof typeof t.categories] || article.category}
                         </span>
-                        <span className="text-gray-500">
+                        <span className="text-slate-400">
                           {t.sources[article.source as keyof typeof t.sources] || article.source}
                         </span>
-                        <span className="text-gray-500">{formatDate(article.published)}</span>
+                        <span className="text-slate-400">{formatDate(article.published)}</span>
                       </div>
                     </div>
 
@@ -424,7 +338,7 @@ export default function NewsPage() {
                       />
                     </svg>
                   </div>
-                </motion.a>
+                </a>
               ))}
             </div>
 
@@ -437,7 +351,7 @@ export default function NewsPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
-                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                  onClick={() => goToPage(currentPage - 1)}
                   disabled={currentPage === 1}
                   className="rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -447,7 +361,8 @@ export default function NewsPage() {
                 {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
                   <button
                     key={page}
-                    onClick={() => setCurrentPage(page)}
+                    aria-current={currentPage === page ? 'page' : undefined}
+                    onClick={() => goToPage(page)}
                     className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
                       currentPage === page
                         ? 'border-white bg-white text-black'
@@ -459,7 +374,7 @@ export default function NewsPage() {
                 ))}
 
                 <button
-                  onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                  onClick={() => goToPage(currentPage + 1)}
                   disabled={currentPage === totalPages}
                   className="rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-50"
                 >

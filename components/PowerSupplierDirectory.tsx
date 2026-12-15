@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import useSiteLanguage from '@/components/useSiteLanguage'
 import SiteHeader from '@/components/SiteHeader'
-import type { DirectoryLanguage } from '@/lib/power-suppliers'
 import { exportLines, exportSources, exportYears } from '@/lib/china-export-reference'
 import { comtradeSource, exportTop50, top50Report } from '@/lib/china-export-top50'
 import { categories, factorySuppliers, filters, findFactorySuppliers, industries, places, type Industry, type Place, type ProductCategory } from '@/lib/factory-suppliers'
@@ -43,7 +43,7 @@ const contactLabels = {
 }
 
 export default function PowerSupplierDirectory() {
-  const [lang, setLang] = useState<DirectoryLanguage>('zh')
+  const [lang, changeLanguage] = useSiteLanguage()
   const [query, setQuery] = useState('')
   const [industry, setIndustry] = useState<Industry | 'all'>('all')
   const [category, setCategory] = useState<ProductCategory | 'all'>('all')
@@ -84,13 +84,7 @@ export default function PowerSupplierDirectory() {
   useEffect(() => {
     const selected = new URLSearchParams(window.location.search).get('industry')
     if (selected && Object.hasOwn(industries, selected)) setIndustry(selected as Industry)
-    try {
-      const saved = localStorage.getItem('wick-language')
-      if (saved === 'zh' || saved === 'en') setLang(saved)
-      else if (!navigator.language.toLowerCase().startsWith('zh')) setLang('en')
-    } catch { /* Directory remains usable without browser storage. */ }
   }, [])
-  useEffect(() => { document.documentElement.lang = zh ? 'zh-CN' : 'en' }, [zh])
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return
@@ -101,11 +95,6 @@ export default function PowerSupplierDirectory() {
     window.addEventListener('keydown', focusSearch)
     return () => window.removeEventListener('keydown', focusSearch)
   }, [])
-
-  function changeLanguage(next: DirectoryLanguage) {
-    setLang(next)
-    try { localStorage.setItem('wick-language', next) } catch { /* Optional preference. */ }
-  }
 
   function reset() {
     setQuery('')

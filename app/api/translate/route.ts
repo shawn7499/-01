@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     // 使用 Google Translate API (免费版)
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
     
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
     const data = await response.json();
     
     // 提取翻译结果

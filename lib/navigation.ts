@@ -27,9 +27,17 @@ const powerSuppliersNav: NavItem = {
   },
 }
 
+const atlasNav: NavItem = {
+  key: 'incubating',
+  href: '/incubating',
+  label: { en: 'Project Atlas', zh: '项目实验室' },
+  subtitle: {
+    en: 'Explore independent projects in development.',
+    zh: '查看正在酝酿的独立项目和规划。',
+  },
+}
+
 export const siteNavItems: NavItem[] = [
-  powerSuppliersNav,
-  studioNavItem,
   {
     key: 'home',
     href: '/',
@@ -39,6 +47,9 @@ export const siteNavItems: NavItem[] = [
       zh: '返回主站首页，查看整体定位与主线内容。',
     },
   },
+  powerSuppliersNav,
+  studioNavItem,
+  atlasNav,
   {
     key: 'news',
     href: '/news',
@@ -80,6 +91,7 @@ export const homeNavItems: NavItem[] = [
       zh: '查看当前产品、实验项目和项目实验室入口。',
     },
   },
+  atlasNav,
   {
     key: 'roadmap',
     href: '#roadmap',

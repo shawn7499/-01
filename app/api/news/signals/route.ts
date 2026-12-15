@@ -49,6 +49,7 @@ async function fetchFeedItems(source: string, url: string) {
       'User-Agent': 'Mozilla/5.0 (compatible; ShawnWickIntelligenceAgent/1.0)',
     },
     cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
   })
 
   if (!response.ok) {
@@ -128,12 +129,15 @@ export async function GET(request: Request) {
     )
 
     const signals = analyzeArticles(dedupedArticles).slice(0, limit)
+    if (!dedupedArticles.length) {
+      return NextResponse.json({ error: 'No intelligence feeds available' }, { status: 503 })
+    }
 
     return NextResponse.json({
       total: signals.length,
       scanned: dedupedArticles.length,
       generatedAt: new Date().toISOString(),
-      sources: Object.keys(SIGNAL_SOURCES),
+      sources: Array.from(new Set(dedupedArticles.map(article => article.source))),
       signals,
     })
   } catch (error) {

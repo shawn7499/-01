@@ -16,7 +16,7 @@ export default function DesktopHoverNav({
   className,
 }: DesktopHoverNavProps) {
   return (
-    <nav className={className ?? 'hidden items-center gap-8 md:flex'}>
+    <nav className={className} aria-label={lang === 'zh' ? '主导航' : 'Main navigation'}>
       {items.map((item) => {
         const isActive = activeKey === item.key
 
@@ -33,12 +33,7 @@ export default function DesktopHoverNav({
             </a>
 
             <div className="pointer-events-none absolute left-1/2 top-full z-50 hidden w-64 -translate-x-1/2 pt-3 group-hover:block group-focus-within:block">
-              <div className="rounded-[1.35rem] border border-white/10 bg-black/95 px-4 py-3 shadow-[0_18px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl">
-                <div className="text-[11px] uppercase tracking-[0.24em] text-white/38">
-                  {item.label[lang]}
-                </div>
-                <p className="mt-2 text-sm leading-6 text-white/72">{item.subtitle[lang]}</p>
-              </div>
+              <p className="rounded-xl border border-white/15 bg-black/95 px-4 py-3 text-sm leading-6 text-gray-200 shadow-xl">{item.subtitle[lang]}</p>
             </div>
           </div>
         )

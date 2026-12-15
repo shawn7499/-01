@@ -36,6 +36,7 @@ interface NewsArticle {
 interface NewsCachePayload {
   refreshedAt: string;
   articles: NewsArticle[];
+  sources?: string[];
 }
 
 let memoryCache: NewsCachePayload | null = null;
@@ -130,6 +131,7 @@ async function writeDiskCache(payload: NewsCachePayload) {
 
 async function refreshCache(existingArticles: NewsArticle[] = []): Promise<NewsCachePayload> {
   const merged = new Map<string, NewsArticle>();
+  const sources = new Set<string>();
 
   for (const article of existingArticles) {
     merged.set(article.id, article);
@@ -138,6 +140,7 @@ async function refreshCache(existingArticles: NewsArticle[] = []): Promise<NewsC
   await Promise.all(Object.entries(RSS_SOURCES).map(async ([sourceName, url]) => {
     try {
       const feed = await fetchFeed(url, sourceName);
+      if (feed.items.length) sources.add(sourceName);
       feed.items.slice(0, FEED_ITEM_LIMIT).forEach((item) => {
         const title = repairMojibake(item.title || 'No Title');
         const description = repairMojibake(item.contentSnippet || item.content || '');
@@ -167,6 +170,7 @@ async function refreshCache(existingArticles: NewsArticle[] = []): Promise<NewsC
   const payload = {
     refreshedAt: new Date().toISOString(),
     articles,
+    sources: Object.keys(RSS_SOURCES).filter(source => sources.has(source)),
   };
 
   memoryCache = payload;
@@ -208,6 +212,9 @@ export async function GET(request: Request) {
     const categoryFilter = searchParams.get('category');
 
     const payload = await getCachePayload();
+    if (!payload.articles.length) {
+      return NextResponse.json({ error: 'No feeds available' }, { status: 503 });
+    }
 
     const filteredArticles = payload.articles.filter((article) => {
       const sourceMatches =
@@ -220,6 +227,7 @@ export async function GET(request: Request) {
     const articles = filteredArticles.slice(offset, offset + limit);
 
     return NextResponse.json({
+      sources: payload.sources,
       total: filteredArticles.length,
       cachedTotal: payload.articles.length,
       maxCacheItems: MAX_CACHE_ITEMS,

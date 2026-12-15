@@ -39,13 +39,15 @@ export default function AbstractBackground({ type }: AbstractBackgroundProps) {
     let animationId = 0
     let resizeObserver: ResizeObserver | null = null
     let intersectionObserver: IntersectionObserver | null = null
-    let isVisible = true
+    let isVisible = false
     let pageVisible = !document.hidden
     let reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     let width = 0
     let height = 0
     let time = 0
+    let lastFrame = 0
+    let step = 1
     let particles: Particle[] = []
     let orbits: Orbit[] = []
 
@@ -84,12 +86,12 @@ export default function AbstractBackground({ type }: AbstractBackgroundProps) {
 
     const updateSize = () => {
       const parent = canvas.parentElement
-      if (!parent) return
+      if (!parent || !isVisible || (width === parent.clientWidth && height === parent.clientHeight)) return
 
       width = parent.clientWidth
       height = parent.clientHeight
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(2500000 / (width * height || 1)))
       canvas.width = Math.max(1, Math.floor(width * dpr))
       canvas.height = Math.max(1, Math.floor(height * dpr))
       canvas.style.width = `${width}px`
@@ -141,8 +143,8 @@ export default function AbstractBackground({ type }: AbstractBackgroundProps) {
       clear()
 
       particles.forEach((particle, index) => {
-        particle.x += particle.speedX
-        particle.y += particle.speedY
+        particle.x += particle.speedX * step
+        particle.y += particle.speedY * step
 
         if (particle.x < -20) particle.x = width + 20
         if (particle.x > width + 20) particle.x = -20
@@ -273,8 +275,8 @@ export default function AbstractBackground({ type }: AbstractBackgroundProps) {
       }
 
       particles.forEach((particle, index) => {
-        particle.x += particle.speedX * 0.55
-        particle.y += particle.speedY * 0.55
+        particle.x += particle.speedX * 0.55 * step
+        particle.y += particle.speedY * 0.55 * step
 
         if (particle.x < -20) particle.x = width + 20
         if (particle.x > width + 20) particle.x = -20
@@ -310,25 +312,26 @@ export default function AbstractBackground({ type }: AbstractBackgroundProps) {
       }
     }
 
-    const animate = () => {
-      if (!isVisible || !pageVisible || reducedMotion) {
-        drawFrame()
-        return
-      }
-
-      time += 0.012
-      drawFrame()
+    const animate = (now: number) => {
       animationId = window.requestAnimationFrame(animate)
+      // Limit canvas paints without tying orbital speed to the display refresh rate.
+      const delta = now - lastFrame
+      if (delta < 1000 / 30 - 1) return
+      step = Math.min(delta, 64) * .06
+      lastFrame = now
+      time += .012 * step
+      drawFrame()
     }
 
     const restartIfNeeded = () => {
       window.cancelAnimationFrame(animationId)
       animationId = 0
 
-      if (!reducedMotion && isVisible && pageVisible) {
+      if (!isVisible || !pageVisible) return
+      updateSize()
+      if (!reducedMotion) {
+        lastFrame = performance.now()
         animationId = window.requestAnimationFrame(animate)
-      } else {
-        drawFrame()
       }
     }
 
@@ -342,8 +345,6 @@ export default function AbstractBackground({ type }: AbstractBackgroundProps) {
       restartIfNeeded()
     }
 
-    updateSize()
-
     resizeObserver = new ResizeObserver(() => updateSize())
     if (canvas.parentElement) {
       resizeObserver.observe(canvas.parentElement)
@@ -354,15 +355,13 @@ export default function AbstractBackground({ type }: AbstractBackgroundProps) {
         isVisible = entries[0]?.isIntersecting ?? true
         restartIfNeeded()
       },
-      { threshold: 0.05, rootMargin: '180px' }
+      { rootMargin: '48px' }
     )
     intersectionObserver.observe(canvas)
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     mediaQuery.addEventListener('change', handleMotionChange)
-
-    restartIfNeeded()
 
     return () => {
       window.cancelAnimationFrame(animationId)
@@ -376,6 +375,7 @@ export default function AbstractBackground({ type }: AbstractBackgroundProps) {
   return (
     <canvas
       ref={canvasRef}
+      aria-hidden="true"
       className="pointer-events-none absolute inset-0 h-full w-full opacity-85"
       style={{ display: 'block' }}
     />

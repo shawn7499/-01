@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import useSiteLanguage from '@/components/useSiteLanguage'
 import SiteHeader from '@/components/SiteHeader'
 import StudioArtifact from '@/components/StudioArtifact'
 import StudioChat from '@/components/StudioChat'
-import { imageBase64, studioJson, studioPost, workerUrl, type Artifact, type Aspect, type Lang, type Mode } from '@/lib/studio-api'
+import { imageBase64, studioJson, studioPost, workerUrl, type Artifact, type Aspect, type Mode } from '@/lib/studio-api'
 
 type Health = {
   version: number
@@ -27,7 +28,7 @@ const aspects = {
 }
 
 export default function Studio() {
-  const [lang, setLang] = useState<Lang>('zh')
+  const [lang, changeLanguage] = useSiteLanguage()
   const [mode, setMode] = useState<Mode>('image')
   const [chatOpen, setChatOpen] = useState(false)
   const [prompts, setPrompts] = useState({ image: '', video: '' })
@@ -50,17 +51,6 @@ export default function Studio() {
   const submitLock = useRef(false)
   const zh = lang === 'zh'
   const tr = (cn: string, en: string) => zh ? cn : en
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('wick-language')
-      if (saved === 'en' || saved === 'zh') setLang(saved)
-    } catch { /* Optional preference. */ }
-    if (!navigator.language.startsWith('zh')) {
-      try { if (!localStorage.getItem('wick-language')) setLang('en') } catch { setLang('en') }
-    }
-  }, [])
-  useEffect(() => { document.documentElement.lang = zh ? 'zh-CN' : 'en' }, [zh])
 
   useEffect(() => {
     if (!code) return
@@ -184,17 +174,17 @@ export default function Studio() {
   const modeLabels = modeNames[lang]
   return (
     <div className="relative isolate min-h-screen bg-black text-white [&_button]:transition-colors [&_textarea]:rounded-2xl [&_textarea]:outline-offset-4 [&_input]:rounded-xl [&_select]:rounded-full">
-      <SiteHeader lang={lang} onLanguageChange={next => { setLang(next); try { localStorage.setItem('wick-language', next) } catch {} }} active="studio" />
+      <SiteHeader lang={lang} onLanguageChange={changeLanguage} active="studio" />
       <div aria-hidden className="hero-cover hero-vignette pointer-events-none absolute inset-x-0 top-0 -z-10 h-[48rem] [mask-image:linear-gradient(black,transparent)]" />
       <div className={chatOpen ? 'xl:pr-[24.5rem]' : ''}>
-        <main className="relative mx-auto max-w-6xl px-4 pb-28 pt-36 sm:px-8 lg:pt-32">
+        <main className="relative mx-auto max-w-6xl px-4 pb-28 pt-24 sm:px-8 lg:pt-32">
           <section className="relative mb-8 grid items-center gap-6 lg:grid-cols-[1fr_minmax(18rem,21rem)]">
             <div>
-              <div aria-hidden className="mb-5 h-1.5 w-16 rounded-full bg-white" />
-              <h1 className="text-4xl font-black tracking-tight sm:text-6xl xl:text-7xl">{tr('本地 AI 工作台', 'Local AI Studio')}</h1>
+              <div className="section-kicker">AI Studio</div>
+              <h1 className="page-title">{tr('本地 AI 工作台', 'Local AI Studio')}</h1>
               <p className="mt-4 max-w-xl text-sm leading-7 text-white/65">{tr('创作图片和视频。让局域网 GPU 分担任务，在同一处回看和对比结果。', 'Create images and video. Let your private GPU nodes share the work and compare the results here.')}</p>
             </div>
-            <div className="rounded-[1.6rem] border border-white/15 bg-black/45 p-5 backdrop-blur-xl">
+            <div className="rounded-2xl border border-white/15 bg-black/45 p-5 backdrop-blur-xl">
               {!code ? (
                 <>
                   <a href={workerUrl + '/'} target="_blank" rel="noreferrer" className="text-sm text-white underline underline-offset-4">{tr('打开本机配对页', 'Open local pairing')}</a>
@@ -225,7 +215,14 @@ export default function Studio() {
             </div>
           </section>
 
-          <section id="studio-create" className="relative scroll-mt-36 rounded-[2rem] border border-white/15 bg-white/[0.055] p-4 shadow-2xl backdrop-blur-xl sm:p-7">
+          <section id="studio-create" className="relative scroll-mt-24 rounded-2xl border border-white/15 bg-white/[0.055] p-4 shadow-2xl backdrop-blur-xl sm:p-7">
+            <button type="button" onClick={() => setChatOpen(true)} aria-expanded={chatOpen}
+              className="mb-4 flex items-center gap-2 text-sm font-semibold text-teal-200 xl:hidden">
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.5">
+                <path d="M3 4h18v13H9l-6 4zM7 9h10m-10 4h6" />
+              </svg>
+              {tr('打开 AI 对话', 'Open AI chat')}
+            </button>
             <div className="grid w-fit max-w-full grid-cols-2 rounded-full border border-white/10 bg-black/50 p-1" aria-label={tr('生成模式', 'Generation modes')}>
               {(['image', 'video'] as const).map(kind => (
                 <button key={kind} type="button" aria-pressed={mode === kind} onClick={() => setMode(kind)}

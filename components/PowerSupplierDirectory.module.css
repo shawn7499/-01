@@ -248,7 +248,7 @@
   .heroArt { width: 44%; opacity: .36; right: 16%; }
 }
 @media (max-width: 1023px) {
-  .container { padding-top: 7.65rem; }
+  .container { padding-top: calc(var(--bar-height) + .45rem); }
   .hero { padding-block: 1.1rem; }
   .controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; }
   .searchField { grid-column: 1 / -1; }

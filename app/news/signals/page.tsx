@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
+import { useState } from 'react'
 
+import { useNewsFeed } from '../useNewsFeed'
+import useSiteLanguage from '@/components/useSiteLanguage'
 import SiteHeader from '@/components/SiteHeader'
 import type { NewsSignal } from '@/lib/news-signals'
 
-type Lang = 'en' | 'zh'
 type FilterKey = 'all' | 'high' | 'bullish' | 'watch' | 'bearish'
 
 const translations = {
@@ -107,63 +107,22 @@ const translations = {
   },
 } as const
 
+type Feed = { signals: NewsSignal[]; generatedAt: string; scanned: number; sources: string[] }
+
 export default function NewsSignalsPage() {
-  const [lang, setLang] = useState<Lang>('zh')
-  const [signals, setSignals] = useState<NewsSignal[]>([])
-  const [loading, setLoading] = useState(true)
+  const [lang, changeLanguage] = useSiteLanguage()
   const [filter, setFilter] = useState<FilterKey>('all')
-  const [generatedAt, setGeneratedAt] = useState('')
-  const [scanned, setScanned] = useState(0)
-  const [sources, setSources] = useState<string[]>([])
-
+  const { data, loading, failed, refresh } = useNewsFeed<Feed>('/api/news/signals?limit=40')
+  const { signals = [], generatedAt = '', scanned = 0, sources = [] } = data || {}
   const t = translations[lang]
-
-  useEffect(() => {
-    void fetchSignals()
-    const interval = window.setInterval(() => {
-      void fetchSignals(false)
-    }, 60000)
-
-    return () => window.clearInterval(interval)
-  }, [])
-
-  const filteredSignals = useMemo(() => {
-    if (filter === 'all') {
-      return signals
-    }
-    if (filter === 'high') {
-      return signals.filter((signal) => signal.opportunityLevel === 'high')
-    }
-    return signals.filter((signal) => signal.direction === filter)
-  }, [filter, signals])
-
-  const summary = useMemo(
-    () => ({
-      high: signals.filter((signal) => signal.opportunityLevel === 'high').length,
-      opportunities: signals.filter((signal) => signal.direction === 'bullish').length,
-      risks: signals.filter((signal) => signal.direction === 'bearish').length,
-    }),
-    [signals]
-  )
-
-  async function fetchSignals(showLoading = true) {
-    try {
-      if (showLoading) {
-        setLoading(true)
-      }
-      const response = await fetch('/api/news/signals?limit=40', { cache: 'no-store' })
-      const data = await response.json()
-      setSignals(data.signals || [])
-      setGeneratedAt(data.generatedAt || '')
-      setScanned(data.scanned || 0)
-      setSources(data.sources || [])
-    } catch (error) {
-      console.error('Failed to fetch intelligence:', error)
-      setSignals([])
-    } finally {
-      setLoading(false)
-    }
+  const groups = {
+    all: signals,
+    high: signals.filter(signal => signal.opportunityLevel === 'high'),
+    bullish: signals.filter(signal => signal.direction === 'bullish'),
+    watch: signals.filter(signal => signal.direction === 'watch'),
+    bearish: signals.filter(signal => signal.direction === 'bearish'),
   }
+  const filteredSignals = groups[filter]
 
   function formatTimestamp(value: string) {
     if (!value) return '--'
@@ -178,96 +137,65 @@ export default function NewsSignalsPage() {
   function getLevelClasses(level: NewsSignal['opportunityLevel']) {
     if (level === 'high') return 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
     if (level === 'medium') return 'border-amber-400/60 bg-amber-500/10 text-amber-100'
-    return 'border-white/15 bg-white/5 text-white/72'
+    return 'border-white/15 bg-white/5 text-slate-300'
   }
 
   function getDirectionClasses(direction: NewsSignal['direction']) {
     if (direction === 'bullish') return 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200'
     if (direction === 'bearish') return 'border-rose-400/40 bg-rose-500/10 text-rose-200'
-    return 'border-white/15 bg-white/5 text-white/78'
+    return 'border-white/15 bg-white/5 text-slate-300'
   }
 
   return (
-    <div className="min-h-screen bg-[#060606] text-white">
-      <SiteHeader lang={lang} onLanguageChange={setLang} active="intelligence" />
+    <div className="page-shell">
+      <SiteHeader lang={lang} onLanguageChange={changeLanguage} active="intelligence" />
 
-      <main className="mx-auto max-w-7xl px-4 pb-12 pt-28 sm:px-6 lg:px-8 lg:pt-32">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <a href="/news" className="text-sm text-white/65 transition hover:text-white">
-            ← {t.back}
-          </a>
-          <button
-            onClick={() => void fetchSignals()}
-            disabled={loading}
-            className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 text-sm text-white/80 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? t.refreshing : t.refresh}
-          </button>
-        </div>
-
-        <section className="mb-8 border-b border-white/10 pb-8">
-          <p className="mb-3 text-sm uppercase tracking-[0.35em] text-cyan-200/70">
-            Odaily + BlockBeats
-          </p>
-          <h1 className="max-w-4xl text-4xl font-black leading-tight sm:text-6xl">
-            {t.pageTitle}
-          </h1>
-          <p className="mt-5 max-w-3xl text-base leading-7 text-white/72 sm:text-lg">
-            {t.pageSubtitle}
-          </p>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <main className="page-content">
+        <section>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <a href="/news" className="text-sm text-teal-200 hover:text-white">← {t.back}</a>
+            <button onClick={refresh} disabled={loading}
+              className="rounded-full border border-white/20 px-4 py-2 text-sm hover:bg-white/10 disabled:opacity-60">
+              {loading ? t.refreshing : t.refresh}
+            </button>
+          </div>
+          <h1 className="page-title">{t.pageTitle}</h1>
+          <p className="page-lead">{t.pageSubtitle}</p>
+          {data && <dl className="feed-summary">
             <SummaryItem label={t.generatedAt} value={formatTimestamp(generatedAt)} />
             <SummaryItem label={t.scanned} value={String(scanned)} />
             <SummaryItem label={t.cards} value={String(signals.length)} />
             <SummaryItem label={t.sources} value={sources.join(' / ') || '--'} />
-          </div>
+          </dl>}
         </section>
 
-        <section className="mb-8 grid gap-3 md:grid-cols-3">
-          <MiniStat label={t.filters.high} value={summary.high} />
-          <MiniStat label={t.filters.bullish} value={summary.opportunities} />
-          <MiniStat label={t.filters.bearish} value={summary.risks} />
-        </section>
-
-        <div className="mb-6 flex flex-wrap gap-3">
-          {(['all', 'high', 'bullish', 'watch', 'bearish'] as FilterKey[]).map((item) => (
-            <button
-              key={item}
-              onClick={() => setFilter(item)}
-              className={`rounded-full border px-4 py-2 text-sm transition ${
-                filter === item
-                  ? 'border-white bg-white text-black'
-                  : 'border-white/15 bg-white/[0.04] text-white/75 hover:border-white/30 hover:text-white'
-              }`}
-            >
-              {t.filters[item]}
+        <div className="feed-tabs">
+          {(Object.keys(groups) as FilterKey[]).map(item => (
+            <button key={item} onClick={() => setFilter(item)} aria-pressed={filter === item}>
+              {t.filters[item]} <span>{groups[item].length}</span>
             </button>
           ))}
         </div>
+        <p className="mb-5 border-l-2 border-amber-300/60 pl-3 text-sm leading-6 text-amber-100/90">{t.note}</p>
+        {failed && <p role="alert" className="feed-error">
+          {lang === 'zh' ? '情报更新失败，请稍后刷新。' : 'Unable to refresh intelligence. Please retry.'}
+        </p>}
 
-        <div className="mb-8 rounded-2xl border border-amber-300/20 bg-amber-400/[0.06] p-4 text-sm leading-6 text-amber-50/85">
-          {t.note}
-        </div>
-
-        {loading ? (
+        {!data && loading ? (
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-8 py-20 text-center text-white/65">
             <div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-2 border-white/10 border-t-cyan-300" />
             <p>{t.loading}</p>
           </div>
-        ) : filteredSignals.length === 0 ? (
+        ) : !data ? null : filteredSignals.length === 0 ? (
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-8 py-20 text-center text-white/65">
             <p>{t.empty}</p>
           </div>
         ) : (
-          <div className="grid gap-5 lg:grid-cols-2">
-            {filteredSignals.map((signal, index) => (
-              <motion.article
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            {filteredSignals.map(signal => (
+              <article
                 key={signal.id}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(index * 0.03, 0.18) }}
-                className="border border-white/10 bg-white/[0.03] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.25)]"
+                className="feed-card"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex flex-wrap gap-2">
@@ -278,7 +206,7 @@ export default function NewsSignalsPage() {
                       {t.directions[signal.direction]}
                     </span>
                   </div>
-                  <div className="text-right text-xs text-white/45">
+                  <div className="text-right text-xs text-slate-400">
                     <div>{signal.source}</div>
                     <div>{formatTimestamp(signal.published)}</div>
                   </div>
@@ -294,22 +222,25 @@ export default function NewsSignalsPage() {
                 </a>
 
                 {signal.description ? (
-                  <p className="mt-3 line-clamp-2 text-sm leading-6 text-white/55">
+                  <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-400">
                     {signal.description}
                   </p>
                 ) : null}
 
-                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                <div className="mt-5 grid grid-cols-3 gap-2">
                   <SignalMetric label={t.sections.trigger} value={signal.triggerType} />
-                  <SignalMetric label="Score" value={`${signal.score}/100`} />
+                  <SignalMetric label={lang === 'zh' ? '评分' : 'Score'} value={`${signal.score}/100`} />
                   <SignalMetric label={t.sections.window} value={t.windows[signal.timeWindow]} />
                 </div>
 
                 <div className="mt-5 space-y-4">
                   <SignalBlock title={t.sections.thesis}>{signal.thesis}</SignalBlock>
                   <SignalBlock title={t.sections.action}>{signal.actionPlan}</SignalBlock>
-                  <ListBlock title={t.sections.execution} items={signal.execution} />
-                  <ListBlock title={t.sections.risks} items={signal.risks} danger />
+                  <ListBlock title={t.sections.risks} items={signal.risks} />
+                  <details>
+                    <summary className="cursor-pointer py-2 text-sm font-semibold text-teal-200">{t.sections.execution}</summary>
+                    <BulletList items={signal.execution} />
+                  </details>
                 </div>
 
                 <div className="mt-5 flex flex-wrap gap-2">
@@ -322,7 +253,7 @@ export default function NewsSignalsPage() {
                     </span>
                   ))}
                 </div>
-              </motion.article>
+              </article>
             ))}
           </div>
         )}
@@ -332,53 +263,40 @@ export default function NewsSignalsPage() {
 }
 
 function SummaryItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="border border-white/10 bg-white/[0.03] p-4">
-      <div className="text-xs uppercase tracking-[0.2em] text-white/35">{label}</div>
-      <div className="mt-2 text-sm font-semibold text-white/85">{value}</div>
-    </div>
-  )
-}
-
-function MiniStat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="border border-white/10 bg-white/[0.03] p-4">
-      <div className="text-sm text-white/55">{label}</div>
-      <div className="mt-2 text-3xl font-black">{value}</div>
-    </div>
-  )
+  return <div><dt>{label}</dt><dd>{value}</dd></div>
 }
 
 function SignalMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border border-white/10 bg-black/20 p-3">
-      <div className="text-[11px] uppercase tracking-[0.18em] text-white/35">{label}</div>
-      <div className="mt-2 text-sm font-semibold text-white/85">{value}</div>
+    <div className="rounded-xl bg-white/5 p-2 sm:p-3">
+      <div className="text-xs text-slate-400">{label}</div>
+      <div className="mt-1 text-sm font-semibold">{value}</div>
     </div>
   )
 }
 
 function SignalBlock({ title, children }: { title: string; children: string }) {
   return (
-    <section className="border border-white/10 bg-black/20 p-4">
-      <h2 className="text-sm font-semibold text-cyan-100">{title}</h2>
-      <p className="mt-2 text-sm leading-6 text-white/75">{children}</p>
+    <section>
+      <h2 className="text-sm font-semibold text-teal-100">{title}</h2>
+      <p className="mt-2 text-sm leading-6 text-slate-300">{children}</p>
     </section>
   )
 }
 
-function ListBlock({ title, items, danger = false }: { title: string; items: string[]; danger?: boolean }) {
+function ListBlock({ title, items }: { title: string; items: string[] }) {
   return (
-    <section className="border border-white/10 bg-black/20 p-4">
-      <h2 className={`text-sm font-semibold ${danger ? 'text-rose-200' : 'text-white'}`}>{title}</h2>
-      <ul className="mt-3 space-y-2 text-sm leading-6 text-white/72">
-        {items.map((item) => (
-          <li key={item} className="flex gap-3">
-            <span className={`mt-2 h-1.5 w-1.5 flex-none rounded-full ${danger ? 'bg-rose-300' : 'bg-cyan-300'}`} />
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
+    <section className="border-t border-white/10 pt-4">
+      <h2 className="text-sm font-semibold text-rose-200">{title}</h2>
+      <BulletList items={items} />
     </section>
+  )
+}
+
+function BulletList({ items }: { items: string[] }) {
+  return (
+    <ul className="mt-2 list-disc space-y-2 pl-4 text-sm leading-6 text-slate-300 marker:text-slate-500">
+      {items.map(item => <li key={item}>{item}</li>)}
+    </ul>
   )
 }
