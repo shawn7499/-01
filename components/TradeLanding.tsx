@@ -24,9 +24,12 @@ export default function TradeLanding() {
           <ProjectMark index={1} />
           <div className="section-kicker">01 / {zh ? '供应' : 'Supply'}</div>
           <h2>{zh ? '找供应商' : 'Find suppliers'}</h2>
-          <p>{zh ? '查中国制造商的产品、公开地址和联系方式。自行联系免费，需要中文代联时也可以向 Shawn 询价。'
-            : 'Browse Chinese manufacturers and their public contacts for free, or ask Shawn for a quote to contact them on your behalf.'}</p>
-          <a className={styles.primary} href="/power-suppliers">{zh ? '打开供应地图' : 'Open supplier map'} <span aria-hidden="true">↗</span></a>
+          <p>{zh ? '查中国和美国制造商的产品、公开厂址和联系方式。自行联系免费，需要中文代联时也可以向 Shawn 询价。'
+            : 'Browse Chinese and U.S. manufacturers and their public contacts for free, or ask Shawn for a quote for outreach in Chinese.'}</p>
+          <div className={styles.actions}>
+            <a className={styles.primary} href="/power-suppliers">{zh ? '中国厂商' : 'China suppliers'} ↗</a>
+            <a className={styles.secondary} href="/supply">{zh ? '美国与国际厂商' : 'U.S. & international'} ↗</a>
+          </div>
         </section>
         <section>
           <ProjectMark index={2} />

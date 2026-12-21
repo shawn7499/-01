@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -50,6 +51,23 @@ class ProcurementTests(unittest.TestCase):
             with patch.object(collect, "america", side_effect=OSError("offline")):
                 self.assertFalse(collect.refresh("US", path))
                 self.assertEqual(path.read_bytes(), b'{"notices":[]}')
+
+    def test_only_a_unique_matching_public_address_gets_a_pin(self):
+        row = {"address": "100 Main Street", "city": "Example", "region": "AZ", "zip": "85001"}
+        match = {"addressComponents": {"state": "AZ", "zip": "85001"},
+                 "matchedAddress": "100 MAIN ST, EXAMPLE, AZ, 85001",
+                 "coordinates": {"x": -112.0, "y": 33.0}}
+        def payload(matches):
+            return json.dumps({"result": {"addressMatches": matches}}).encode("utf-8"), {}
+        with patch.object(collect, "fetch", return_value=payload([match, match])):
+            collect.census_geocode(row)
+            self.assertNotIn("streetPoint", row)
+        with patch.object(collect, "fetch", return_value=payload([dict(match, matchedAddress="101 MAIN ST")])):
+            collect.census_geocode(row)
+            self.assertNotIn("streetPoint", row)
+        with patch.object(collect, "fetch", return_value=payload([match])):
+            collect.census_geocode(row)
+            self.assertEqual(row["streetPoint"], [-112.0, 33.0])
 
 
 if __name__ == "__main__":

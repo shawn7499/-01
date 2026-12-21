@@ -177,6 +177,10 @@ button {
 }
 .trade-tabs a { padding: .55rem clamp(.7rem, 2.4vw, 1.1rem); font-size: .86rem; border-radius: .5rem; color: #b5c6cb; white-space: nowrap; }
 .trade-tabs a:is(:hover, [aria-current]) { background: #163137; color: #a2f7e8; }
+@media (max-width: 430px) {
+  .trade-tabs { flex-wrap: wrap; }
+  .trade-tabs a { padding-inline: .5rem; font-size: .77rem; }
+}
 
 .hero-cover {
   background-image:

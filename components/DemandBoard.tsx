@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { contactEmail } from '@/lib/contact'
 import { deadlinePassed, findNotices, type Notice, type Snapshot } from '@/lib/demand/model'
 import type { RegionPoint } from './DemandMap'
+import { streetSearch } from '@/lib/trade/streets'
 import DemandSubmission from './DemandSubmission'
 import SiteHeader from './SiteHeader'
 import TradeTabs from './TradeTabs'
@@ -13,7 +14,7 @@ import styles from './Trade.module.css'
 
 const DemandMap = dynamic(() => import('./DemandMap'), { ssr: false, loading: () => <div className={styles.mapStage} /> })
 const perPage = 12
-const regionKey = (n: Notice) => n.point ? n.country + ':' + n.point.join(',') : ''
+const regionKey = (n: Notice) => n.streetPoint ? 'street:' + n.streetPoint.join(',') : n.point ? n.country + ':' + n.point.join(',') : ''
 type Feed = { sources: Snapshot[]; community: Notice[] }
 
 export default function DemandBoard() {
@@ -25,11 +26,14 @@ export default function DemandBoard() {
   const [country, setCountry] = useState('all')
   const [kind, setKind] = useState<Notice['kind'] | 'all'>('all')
   const [region, setRegion] = useState('')
+  const [target, setTarget] = useState<RegionPoint>()
   const [query, setQuery] = useState('')
   const [closed, setClosed] = useState(false)
+  const [hasAddress, setHasAddress] = useState(false)
   const [page, setPage] = useState(1)
   const [now, setNow] = useState(0)
   const list = useRef<HTMLHeadingElement>(null)
+  const mapPanel = useRef<HTMLElement>(null)
   const zh = lang === 'zh'
   const tr = (cn: string, en: string) => zh ? cn : en
 
@@ -63,20 +67,21 @@ export default function DemandBoard() {
     if (!feed) return []
     const notices = [...feed.sources.flatMap(s => s.notices), ...feed.community].filter(n =>
       (country === 'all' || n.country === country) && (kind === 'all' || n.kind === kind) &&
-      (closed || !deadlinePassed(n.deadline, now))
+      (closed || !deadlinePassed(n.deadline, now)) && (!hasAddress || !!n.address)
     ).sort((a, b) => Date.parse(b.posted) - Date.parse(a.posted))
     return findNotices(notices, query)
-  }, [feed, query, country, kind, closed, now])
+  }, [feed, query, country, kind, closed, hasAddress, now])
 
   const points = useMemo(() => {
     const groups = new Map<string, RegionPoint>()
     for (const notice of matches) {
-      if (!notice.point) continue
+      const position = notice.streetPoint || notice.point
+      if (!position) continue
       const key = regionKey(notice)
       const group = groups.get(key)
       if (group) group.count++
-      else groups.set(key, { key, label: notice.country === 'US' ? notice.region : (notice.city || notice.region),
-        position: notice.point, count: 1, country: notice.country })
+      else groups.set(key, { key, label: notice.streetPoint ? notice.address || notice.title : notice.country === 'US' ? notice.region : (notice.city || notice.region),
+        position, count: 1, country: notice.country, street: !!notice.streetPoint })
     }
     return Array.from(groups.values())
   }, [matches])
@@ -91,7 +96,7 @@ export default function DemandBoard() {
   const date = (value: string) => value.length === 10 ? value : new Date(value).toLocaleString(zh ? 'zh-CN' : 'en-US', {
     dateStyle: 'medium', timeStyle: 'short', timeZoneName: undefined,
   })
-  function resetRegion() { setPage(1); setRegion('') }
+  function resetRegion() { setPage(1); setRegion(''); setTarget(undefined) }
   function jump(value: number) {
     setPage(value)
     list.current?.focus({ preventScroll: true })
@@ -112,7 +117,8 @@ export default function DemandBoard() {
         <div className={styles.actions}>
           <button type="button" onClick={() => setPost(v => !v)} className={styles.primary}
             aria-expanded={post} aria-controls="demand-form">{post ? tr('收起表单', 'Hide form') : tr('提交采购需求', 'Submit a request')}</button>
-          <a className={styles.secondary} href="/power-suppliers">{tr('切到供应页', 'Find suppliers')} ↗</a>
+          <a className={styles.secondary} href="/listing-editor?mode=demand">{tr('企业发布 / 编辑', 'Business editor')} ↗</a>
+          <a className={styles.secondary} href="/trade">{tr('切到供应页', 'Find suppliers')} ↗</a>
         </div>
       </header>
       <div id="demand-form" hidden={!post}><DemandSubmission lang={lang} /></div>
@@ -138,27 +144,36 @@ export default function DemandBoard() {
             placeholder={tr('例如：配电设备、河南、water', 'e.g. power equipment, Henan, water')} />
         </label>
         <label>{tr('国家', 'Country')}
-          <select value={country} onChange={event => { setCountry(event.target.value); resetRegion() }}>
+          <select aria-label={tr('国家', 'Country')} value={country} onChange={event => { setCountry(event.target.value); resetRegion() }}>
             <option value="all">{tr('全部国家', 'All countries')}</option>
             {countries.map(code => <option value={code} key={code}>{countryName.of(code) || code}</option>)}
           </select>
         </label>
         <label>{tr('需求类型', 'Request type')}
-          <select value={kind} onChange={event => { setKind(event.target.value as typeof kind); resetRegion() }}>
+          <select aria-label={tr('需求类型', 'Request type')} value={kind} onChange={event => { setKind(event.target.value as typeof kind); resetRegion() }}>
             <option value="all">{tr('全部类型', 'All types')}</option>
             {Object.entries(kindNames).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
           </select>
         </label>
-        <label className={styles.checkbox}><input type="checkbox" checked={closed} onChange={event => { setClosed(event.target.checked); resetRegion() }} />
-          {tr('显示已截止', 'Include past deadlines')}</label>
+        <div>
+          <label className={styles.checkbox}><input type="checkbox" checked={hasAddress} onChange={event => { setHasAddress(event.target.checked); resetRegion() }} />
+            {tr('有公开街道地址', 'With published address')}</label>
+          <label className={styles.checkbox}><input type="checkbox" checked={closed} onChange={event => { setClosed(event.target.checked); resetRegion() }} />
+            {tr('显示已截止', 'Include past deadlines')}</label>
+        </div>
       </div>
       {failed && <p role="alert" className={styles.warning}>{tr('无法读取最新快照。', 'Unable to load the latest snapshot.')} <button onClick={() => setReload(value => value + 1)}>{tr('重试', 'Retry')}</button></p>}
       <div className={styles.board}>
-        <section className={styles.mapPanel} aria-label={tr('地区需求分布', 'Demand by region')}>
-          <DemandMap points={points} selected={region} country={country} lang={lang} select={key => { setRegion(prev => prev === key ? '' : key); jump(1) }} />
+        <section ref={mapPanel} className={styles.mapPanel} aria-label={tr('需求地图', 'Demand map')}>
+          <DemandMap points={points} selected={region} country={country} lang={lang} target={target}
+            title={tr('需求分布', 'Demand map')} jumpTo={{ id: 'demand-results', label: tr('查看公告', 'View notices') }}
+            select={key => {
+              setRegion(prev => prev === key ? '' : key)
+              jump(1)
+            }} />
           <p className={styles.mapLegend}>
-            {tr('圆点是地区聚合，不是精确地址。河南按采购人地区、美国按履约州；未标注地区的公告仍可在列表查看。',
-              'Dots group notices by approximate area, not street address: buyer areas in Henan and performance states in the U.S. Unlocated notices remain in the list.')}
+            {tr('小实心点为已匹配的街道地址（不代表建筑入口）。数字为采购人地区或履约州聚合。未匹配坐标的公开街道地址仍可单独查询。',
+              'Small solid dots are matched street addresses, not building entrances. Numbered dots are buyer areas or performance states. Published addresses without a point can still be opened in an address search.')}
           </p>
         </section>
         <section className={styles.list} aria-labelledby="demand-results">
@@ -174,21 +189,38 @@ export default function DemandBoard() {
           </div>
           {!feed && !failed ? <p className={styles.empty} role="status">{tr('正在读取公开公告…', 'Loading public notices…')}</p>
             : !filtered.length && <p className={styles.empty}>{tr('暂无匹配公告，可调整筛选或提交采购需求。', 'No matching notices. Adjust the filters or submit a buying request.')}</p>}
-          {filtered.slice((current - 1) * perPage, current * perPage).map(notice =>
+          <div className={styles.noticeGrid}>{filtered.slice((current - 1) * perPage, current * perPage).map(notice =>
             <article className={styles.notice} key={notice.id}>
               <div className={styles.noticeMeta}><span>{countryName.of(notice.country)} / {kindNames[notice.kind]}</span>
                 <time dateTime={notice.posted}>{date(notice.posted)}</time></div>
               <h3 lang={notice.kind === 'government' ? (notice.country === 'CN' ? 'zh-CN' : 'en') : undefined}>{notice.title}</h3>
               {notice.buyer && <p>{notice.buyer}</p>}
+              {notice.company && <p>{notice.company}{notice.contactName ? ' · ' + notice.contactName : ''}</p>}
               {notice.summary && <p>{notice.summary}</p>}
               <p>{[notice.city, notice.region].filter(Boolean).join(', ') || tr('地区未注明', 'Location not specified')}
-                {notice.address && ' · ' + (notice.area === 'buyer' ? tr('采购人地址：', 'Buyer address: ') : tr('履约地址：', 'Performance address: ')) + notice.address}</p>
+                {notice.address && ' · ' + (notice.area === 'buyer' ? tr('采购人地址：', 'Buyer address: ') : tr('履约／交付地址：', 'Performance / delivery address: ')) + notice.address}
+                {notice.zip && ' ' + notice.zip}</p>
               <p>{notice.deadline ? tr('截止：', 'Deadline: ') + date(notice.deadline) : tr('截止及资格以原文为准', 'Check original for deadline and eligibility')}
                 {deadlinePassed(notice.deadline, now) && tr('（已过所列日期）', ' (listed date passed)')}
                 {notice.amount && ' · ' + tr('预算：', 'Listed budget: ') + notice.amount}</p>
-              {notice.url ? <a target="_blank" rel="noreferrer" href={notice.url}>{tr('查看官方原文', 'Read official notice')} ↗</a>
-                : <a href={'mailto:' + contactEmail + '?subject=' + encodeURIComponent(notice.title)}>{tr('联系 Shawn 询问该需求', 'Ask Shawn about this request')}</a>}
-            </article>)}
+              <div className={styles.noticeActions}>
+                {notice.url ? <a target="_blank" rel="noreferrer" href={notice.url}>{tr('查看官方原文', 'Read official notice')} ↗</a>
+                  : <a href={'mailto:' + (notice.businessEmail || contactEmail) + '?subject=' + encodeURIComponent(notice.title)}>
+                    {notice.businessEmail || tr('联系 Shawn 询问该需求', 'Ask Shawn about this request')}</a>}
+                {notice.businessPhone && <a href={'tel:' + notice.businessPhone.replace(/[^+\d]/g, '')}>{notice.businessPhone}</a>}
+                {notice.address && <a href={streetSearch(notice.country === 'CN' ?
+                  (notice.city && !notice.address.includes(notice.city) ? notice.city + notice.address : notice.address) :
+                  [notice.address, notice.city, notice.region, notice.zip, countryName.of(notice.country)].filter(Boolean).join(', '), notice.country)}
+                  target="_blank" rel="noreferrer">{tr('在地图查询地址', 'Search street address')} ↗</a>}
+                {notice.streetPoint && <button type="button" onClick={() => {
+                  setTarget({ key: regionKey(notice), label: notice.title, position: notice.streetPoint!, street: true, country: notice.country, count: 1 })
+                  mapPanel.current?.scrollIntoView({ block: 'start' })
+                }}>{tr('站内街道定位', 'Zoom to street')}</button>}
+                {notice.locationSource && <a href={notice.locationSource} target="_blank" rel="noreferrer">{tr('坐标出处', 'Location source')} ↗</a>}
+                {notice.company && <a href={'/listing-editor?mode=demand&ref=' + encodeURIComponent(notice.id.replace(/^community-/, ''))}>
+                  {tr('申请更正', 'Request an edit')}</a>}
+              </div>
+            </article>)}</div>
           {totalPages > 1 && <nav className={styles.pager} aria-label={tr('公告分页', 'Notices pagination')}>
             <button onClick={() => jump(current - 1)} disabled={current === 1}>{tr('上一页', 'Previous')}</button>
             <span>{current} / {totalPages}</span>

@@ -188,6 +188,7 @@ export default function PowerSupplierDirectory() {
               <button type="button" aria-haspopup="dialog" onClick={() => setInquiry({})}>
                 {tr('委托代联 · 询价', 'Get a service quote')} <PowerSupplierIcon name="external" />
               </button>
+              <a href="/listing-editor?mode=supply">{tr('企业发布 / 编辑', 'Business editor')} <PowerSupplierIcon name="external" /></a>
               <a href={'mailto:' + contactEmail}><PowerSupplierIcon name="contact" />{contactEmail}</a>
             </div>
           </aside>
@@ -352,6 +353,7 @@ export default function PowerSupplierDirectory() {
                       <button type="button" onClick={() => inspectMap({ name: supplier.name, place: supplier.place, site, destination })}>{tr('显示出口连线', 'Show export link')} ↗</button>
                     </div>}
                     <div className={styles.actions}>
+                      <a href={'/listing-editor?mode=supply&ref=' + encodeURIComponent(supplier.id)}>{tr('申请更正', 'Request an edit')}</a>
                       {site && <button type="button" className={styles.addressAction} onClick={() => inspectMap({ name: supplier.name, site, place: supplier.place })}>
                         {tr('地图定位', 'Locate on map')} <PowerSupplierIcon name="pin" />
                       </button>}

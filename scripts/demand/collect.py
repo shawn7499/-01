@@ -7,10 +7,11 @@ import io
 import json
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.parse import parse_qs, urljoin, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 CN = timezone(timedelta(hours=8))
@@ -51,9 +52,9 @@ def clean(text):
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text or "")).split())
 
 
-def fetch(url, limit, headers=None):
+def fetch(url, limit, headers=None, timeout=15):
     req = Request(url, headers={"User-Agent": "ShawnWick-Procurement/1.0 (+https://www.shawnwick.com/demand)", **(headers or {})})
-    with urlopen(req, timeout=15) as resp:
+    with urlopen(req, timeout=timeout) as resp:
         return resp.read(limit), resp.headers
 
 
@@ -180,14 +181,43 @@ def sam_rows(raw):
                    "title": title[:360], "buyer": buyer[:180], "url": f"https://sam.gov/workspace/contract/opp/{ident}/view",
                    "posted": posted, "deadline": sam_date(row["ResponseDeadLine"]),
                    "region": state if state in PLACES["US"] else "", "city": clean(row.get("PopCity"))[:75],
-                   "address": clean(row.get("PopStreetAddress"))[:180], "point": PLACES["US"].get(state),
+                   "address": clean(row.get("PopStreetAddress"))[:180], "zip": clean(row.get("PopZip"))[:12],
+                   "point": PLACES["US"].get(state),
                    "area": "performance"}
     except csv.Error as err:
         if str(err) != "unexpected end of data":
             raise
 
 
-def america(_previous):
+def census_geocode(notice):
+    street = notice.get("address", "")
+    house = re.match(r"^(\d+)\s+[A-Za-z]", street)
+    code = notice.get("zip", "")[:5]
+    state = notice.get("region")
+    if not house or not notice.get("city") or state not in PLACES["US"] or not re.fullmatch(r"\d{5}", code):
+        return
+    query = urlencode({"street": street, "city": notice["city"], "state": state, "zip": code,
+                       "benchmark": "Public_AR_Current", "format": "json"})
+    url = "https://geocoding.geo.census.gov/geocoder/locations/address?" + query
+    try:
+        data, _ = fetch(url, 100_000, timeout=4)
+        matches = json.loads(data).get("result", {}).get("addressMatches", [])
+        if len(matches) != 1:
+            return
+        match = matches[0]
+        parts = match.get("addressComponents", {})
+        coordinates = match.get("coordinates", {})
+        x, y = coordinates.get("x"), coordinates.get("y")
+        # Census matches along an address range. Require the published house number, state and ZIP.
+        if (parts.get("state") == state and parts.get("zip") == code and
+                (match.get("matchedAddress", "").split(" ") or [""])[0] == house[1] and
+                isinstance(x, (int, float)) and isinstance(y, (int, float)) and -180 <= x <= 180 and 0 < y <= 90):
+            notice.update(streetPoint=[x, y], locationSource="https://www.census.gov/data/developers/data-sets/Geocoding-services.html")
+    except (OSError, ValueError):
+        pass
+
+
+def america(previous):
     size = 6_000_000
     data, headers = fetch(SAM, size, {"Range": f"bytes=0-{size - 1}"})
     fresh = {}
@@ -197,6 +227,17 @@ def america(_previous):
             break
     if not fresh:
         raise ValueError("No matching rows in SAM extract")
+    previous_sites = {row["id"]: row for row in previous.get("notices", []) if row.get("streetPoint")}
+    pending = []
+    for row in fresh.values():
+        old = previous_sites.get(row["id"])
+        if old and all(old.get(k) == row.get(k) for k in ("city", "region", "zip", "address")):
+            row.update(streetPoint=old["streetPoint"], locationSource=old["locationSource"])
+        elif row.get("address") and row.get("zip") and len(pending) < 12:
+            pending.append(row)
+    if pending:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(census_geocode, pending))
     modified = headers.get("Last-Modified")
     return list(fresh.values()), stamp(parsedate_to_datetime(modified)) if modified else None, False
 
@@ -215,7 +256,9 @@ def refresh(country, path):
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     temp.replace(path)
-    print(f"{country}: {len(notices)} notices, {sum(bool(x['point']) for x in notices)} mappable")
+    print(f"{country}: {len(notices)} notices, {sum(bool(x['point']) for x in notices)} regional points, "
+          f"{sum(bool(x.get('address')) for x in notices)} published addresses, "
+          f"{sum(bool(x.get('streetPoint')) for x in notices)} matched street points")
     return True
 
 

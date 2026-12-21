@@ -10,7 +10,7 @@ import { destinationArc, type MapPoint, type SupplierMapSelection } from '@/lib/
 import PowerSupplierIcon from './PowerSupplierIcon'
 import styles from './PowerSupplierDirectory.module.css'
 
-const streetStyle = 'https://tiles.openfreemap.org/styles/dark'
+import { streetStyle, tintStreets } from '@/lib/trade/streets'
 const standardMap = 'https://bzdt.ch.mnr.gov.cn/browse.html?picId=4o28b0625501ad13015501ad2bfc2187'
 const countryBounds: LngLatBoundsLike = [[73, 17], [135, 54]]
 const cityZoom = 12
@@ -73,32 +73,6 @@ function showArea(map: StreetMap, city: Props['city'], counts: Props['counts'], 
   const fitMatches = city === 'all' && locations.length > 1 && locations.length <= 20
   const padding = fitMatches ? { top: 78, right: 86, bottom: 55, left: 52 } : 24
   map.fitBounds(fitMatches ? boundsFor(locations) : countryBounds, { padding, maxZoom: 9, duration: 0 })
-}
-
-function tintStreets(map: StreetMap, lang: DirectoryLanguage) {
-  for (const layer of map.getStyle().layers) {
-    const id = layer.id
-    if (layer.type === 'background') map.setPaintProperty(id, 'background-color', '#162837')
-    if (layer.type === 'fill') {
-      const fill = id === 'water' ? '#091620' : id === 'building' ? '#334955' : id.startsWith('landuse_park') || id === 'landcover_wood' ? '#193637' : '#1c303e'
-      map.setPaintProperty(id, 'fill-color', fill)
-    }
-    if (layer.type === 'line') {
-      if (id.startsWith('boundary')) map.setPaintProperty(id, 'line-color', id === 'boundary_state' ? '#385264' : '#587786')
-      if (id.startsWith('highway')) {
-        map.setPaintProperty(id, 'line-color', id.includes('motorway') ? '#426074' : '#304453')
-        map.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 5, .12, 8, .36, 12, 1])
-      }
-      if (id === 'waterway') map.setPaintProperty(id, 'line-color', '#0b1d29')
-    }
-    if (layer.type === 'symbol' && layer.layout?.['text-field']) {
-      map.setPaintProperty(id, 'text-color', id.startsWith('place_country') ? '#91aab5' : '#8299a5')
-      map.setPaintProperty(id, 'text-halo-color', '#10212e')
-      if (id.startsWith('place_')) {
-        map.setLayoutProperty(id, 'text-field', ['coalesce', ['get', lang === 'zh' ? 'name:zh' : 'name:en'], ['get', 'name']])
-      }
-    }
-  }
 }
 
 // Group by screen distance so country-level markers separate as the map zooms in.

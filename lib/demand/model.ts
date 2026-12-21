@@ -11,6 +11,13 @@ export type Notice = {
   region: string
   city?: string
   address?: string
+  zip?: string
+  streetPoint?: [number, number]
+  locationSource?: string
+  company?: string
+  contactName?: string
+  businessEmail?: string
+  businessPhone?: string
   amount?: string
   area: 'buyer' | 'performance' | 'delivery'
   point: [number, number] | null
