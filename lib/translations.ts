@@ -37,11 +37,11 @@ export const translations = {
           href: '/ai-studio',
         },
         {
-          title: 'China Supplier Map',
-          desc: 'Search by product, company or city. Explore manufacturing locations, public contacts and documented export destinations.',
-          stats: ['Supplier directory', 'Street map', 'Export data'],
+          title: 'Global Supply & Demand Map',
+          desc: 'Explore Chinese suppliers, browse government procurement notices, or submit your own purchasing request.',
+          stats: ['Supplier directory', 'Procurement notices', 'Buyer requests'],
           btnText: 'Explore map',
-          href: '/power-suppliers',
+          href: '/trade',
         },
         {
           title: 'Crypto News Platform',
@@ -132,11 +132,11 @@ export const translations = {
           href: '/ai-studio',
         },
         {
-          title: '中国供应商地图',
-          desc: '从产品、企业或城市出发，查找制造商的公开地址、联系方式和有据可查的出口目的地。',
-          stats: ['厂商目录', '街道地图', '出口数据'],
+          title: '全球供需地图',
+          desc: '查询中国制造商的公开联系方式，浏览政府采购公告，或提交自己的采购需求。',
+          stats: ['厂商目录', '采购公告', '需求发布'],
           btnText: '探索地图',
-          href: '/power-suppliers',
+          href: '/trade',
         },
         {
           title: '加密货币新闻平台',

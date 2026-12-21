@@ -3,6 +3,9 @@
 /.pnp
 .pnp.js
 
+# Python collectors
+__pycache__/
+
 # testing
 /coverage
 

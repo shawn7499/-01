@@ -165,6 +165,18 @@ button {
   line-height: 1.8;
   text-wrap: pretty;
 }
+.trade-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: .25rem;
+  margin: .55rem 0 .7rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: #09131c;
+}
+.trade-tabs a { padding: .55rem clamp(.7rem, 2.4vw, 1.1rem); font-size: .86rem; border-radius: .5rem; color: #b5c6cb; white-space: nowrap; }
+.trade-tabs a:is(:hover, [aria-current]) { background: #163137; color: #a2f7e8; }
 
 .hero-cover {
   background-image:

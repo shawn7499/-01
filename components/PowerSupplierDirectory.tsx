@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import useSiteLanguage from '@/components/useSiteLanguage'
 import SiteHeader from '@/components/SiteHeader'
 import SupplierInquiry from './SupplierInquiry'
+import TradeTabs from './TradeTabs'
 import { contactEmail } from '@/lib/contact'
 import { exportLines, exportSources, exportYears } from '@/lib/china-export-reference'
 import { comtradeSource, exportTop50, top50Report } from '@/lib/china-export-top50'
@@ -157,6 +158,7 @@ export default function PowerSupplierDirectory() {
     <div className={styles.page}>
       <SiteHeader lang={lang} onLanguageChange={changeLanguage} active="power-suppliers" />
       <main className={styles.container}>
+        <TradeTabs lang={lang} active="supply" />
         <header className={styles.hero}>
           <svg className={styles.heroArt} aria-hidden="true" viewBox="0 0 780 160" fill="none" preserveAspectRatio="none">
             <defs>

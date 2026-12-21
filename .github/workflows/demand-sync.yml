@@ -1,0 +1,56 @@
+name: Refresh procurement map
+
+on:
+  schedule:
+    - cron: '47 * * * *'
+    - cron: '13 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: procurement-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out collector
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out public snapshots
+        uses: actions/checkout@v4
+        with:
+          ref: demand-data
+          path: demand-store
+      - name: Check collector behavior
+        run: python3 -B scripts/demand/test_collect.py
+      - name: Update Henan notices
+        id: china
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '47 * * * *'
+        continue-on-error: true
+        run: python3 scripts/demand/collect.py --country CN --output demand-store
+      - name: Update SAM.gov notices
+        id: america
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '13 6 * * *'
+        continue-on-error: true
+        run: python3 scripts/demand/collect.py --country US --output demand-store
+      - name: Publish successful snapshots only
+        working-directory: demand-store
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add cn.json us.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh public procurement snapshots"
+            git push origin HEAD:refs/heads/demand-data
+          fi
+      - name: Report a failed source
+        if: steps.china.outcome == 'failure' || steps.america.outcome == 'failure'
+        run: |
+          echo "::error::One source failed to refresh. Its last valid snapshot remains online."
+          exit 1

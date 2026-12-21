@@ -19,11 +19,11 @@ const studioNavItem: NavItem = {
 
 const powerSuppliersNav: NavItem = {
   key: 'power-suppliers',
-  href: '/power-suppliers',
-  label: { en: 'Factory Map', zh: '工厂地图' },
+  href: '/trade',
+  label: { en: 'Trade Map', zh: '供需地图' },
   subtitle: {
-    en: 'Find Chinese manufacturers, component suppliers and contract manufacturers.',
-    zh: '按行业、产品和城市查找中国厂商和代工合作伙伴。',
+    en: 'Find manufacturers, browse procurement notices or submit a purchasing request.',
+    zh: '查供应商、看采购公告，或提交采购需求。',
   },
 }
 
